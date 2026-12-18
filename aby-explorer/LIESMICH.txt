@@ -1,8 +1,8 @@
-﻿AB-Dateibrowser – Version 0.4 (Entwurf)
+﻿AB-Dateibrowser – Version 0.4.1 (Entwurf)
 Entwicklung: Andreas Beyer
 
 INSTALLIEREN (empfohlen)
-1. AB-Dateibrowser-Setup-0.4.exe starten (bei der Zip-Lieferung vorher entpacken).
+1. AB-Dateibrowser-Setup-0.4.1.exe starten (bei der Zip-Lieferung vorher entpacken).
    Falls Windows SmartScreen warnt: "Weitere Informationen" -> "Trotzdem ausführen".
    Das Setup ist nicht digital signiert, deshalb kommt diese Warnung.
 2. Auswahl: Desktop-Verknüpfung und Rechtsklick "Mit AB-Dateibrowser öffnen" (beides vorbelegt).

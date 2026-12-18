@@ -16,7 +16,7 @@ const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const zip = require('./zip');
 
-const VERSION = '0.4 (Entwurf)';
+const VERSION = '0.4.1 (Entwurf)';
 let PORT = parseInt(process.env.AB_PORT || '8091', 10);
 const WIN = process.platform === 'win32';
 const PROGRAMM = path.join(__dirname, 'programm');

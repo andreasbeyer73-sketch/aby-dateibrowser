@@ -15,7 +15,7 @@ ManifestDPIAware true
 
 !define NAME "AB-Dateibrowser"
 !ifndef VERSION
-  !define VERSION "0.4"
+  !define VERSION "0.4.1"
 !endif
 !define FIRMA "Andreas Beyer"
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAME}"

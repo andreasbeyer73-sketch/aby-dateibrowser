@@ -25,8 +25,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: System.Reflection.AssemblyCompany("Andreas Beyer")]
 [assembly: System.Reflection.AssemblyCopyright("© Andreas Beyer")]
 [assembly: System.Reflection.AssemblyDescription("Dateien ansehen, umbenennen, einfärben und ordnen")]
-[assembly: System.Reflection.AssemblyVersion("0.4.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.4.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.4.1.0")]
 
 namespace AbDateibrowser
 {
