@@ -135,7 +135,12 @@ namespace AbDateibrowser
         {
             startUrl = url; basis = "http://127.0.0.1:" + port + "/";
             Text = Programm.Titel;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try
+            {
+                string ico = Path.Combine(Programm.AppOrdner, "programm", "ab-dateibrowser.ico");
+                Icon = File.Exists(ico) ? new Icon(ico) : Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            }
+            catch { }
             BackColor = Color.FromArgb(243, 244, 248);
             MinimumSize = new Size(760, 480);
             StartPosition = FormStartPosition.Manual;

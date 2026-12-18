@@ -134,6 +134,8 @@ Section "Programm (erforderlich)" SecProgramm
   ${Else}
     DetailPrint "WebView2 Runtime gefunden: $0"
   ${EndIf}
+  ; Windows soll das neue Programmsymbol sofort anzeigen (Symbol-Cache auffrischen)
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 
 Section "Verknüpfung auf dem Desktop" SecDesktop
