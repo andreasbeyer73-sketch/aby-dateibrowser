@@ -234,4 +234,52 @@ async function eintragStrom(datei, name) {
   return { strom: e.methode === 8 && e.gepackt > 0 ? s.pipe(zlib.createInflateRaw()) : s, groesse: e.roh };
 }
 
-module.exports = { packe, inhalt, entpacke, eintragStrom, ZipFehler };
+// ganze kleine ZIPs (Office-Dateien) im Speicher lesen und neu schreiben
+async function leseAlle(datei, nurNamen) {
+  const liste = await leseVerzeichnis(datei);
+  const fh = await fsp.open(datei, 'r'); const aus = [];
+  try {
+    for (const e of liste) {
+      if (nurNamen && !nurNamen(e.name)) { aus.push({ name: e.name, geaendert: e.geaendert, ordner: e.ordner, daten: null }); continue; }
+      if (e.verschluesselt) throw new ZipFehler('Die Datei ist mit Kennwort geschützt.');
+      if (e.roh > 300e6) throw new ZipFehler('Eintrag zu groß: ' + e.name);
+      let daten = Buffer.alloc(0);
+      if (!e.ordner && e.gepackt > 0) {
+        const kopf = Buffer.alloc(30); await fh.read(kopf, 0, 30, e.offset);
+        const start = e.offset + 30 + kopf.readUInt16LE(26) + kopf.readUInt16LE(28);
+        const roh = Buffer.alloc(e.gepackt); await fh.read(roh, 0, e.gepackt, start);
+        daten = e.methode === 8 ? zlib.inflateRawSync(roh) : e.methode === 0 ? roh : (() => { throw new ZipFehler('Nicht unterstütztes Packverfahren.'); })();
+      }
+      aus.push({ name: e.name, geaendert: e.geaendert, ordner: e.ordner, daten });
+    }
+  } finally { await fh.close(); }
+  return aus;
+}
+function schreibeAlle(eintraege) {
+  const teile = [], zentral = []; let pos = 0;
+  for (const e of eintraege) {
+    const name = Buffer.from(e.name, 'utf8'); const daten = e.daten || Buffer.alloc(0);
+    const speichern = e.ordner || e.name === 'mimetype' || daten.length < 64;
+    const gepackt = speichern ? daten : zlib.deflateRawSync(daten, { level: 6 });
+    const crc = zlib.crc32(daten) >>> 0; const { zeit, datum } = dosZeit(e.geaendert || new Date());
+    const k = Buffer.alloc(30);
+    k.writeUInt32LE(0x04034b50, 0); k.writeUInt16LE(20, 4); k.writeUInt16LE(0x0800, 6); k.writeUInt16LE(speichern ? 0 : 8, 8);
+    k.writeUInt16LE(zeit, 10); k.writeUInt16LE(datum, 12); k.writeUInt32LE(crc, 14); k.writeUInt32LE(gepackt.length, 18); k.writeUInt32LE(daten.length, 22); k.writeUInt16LE(name.length, 26);
+    zentral.push({ name, methode: speichern ? 0 : 8, zeit, datum, crc, gepackt: gepackt.length, roh: daten.length, offset: pos, ordner: e.ordner });
+    teile.push(k, name, gepackt); pos += 30 + name.length + gepackt.length;
+  }
+  const cdStart = pos;
+  for (const z of zentral) {
+    const k = Buffer.alloc(46);
+    k.writeUInt32LE(0x02014b50, 0); k.writeUInt16LE(0x0314, 4); k.writeUInt16LE(20, 6); k.writeUInt16LE(0x0800, 8); k.writeUInt16LE(z.methode, 10);
+    k.writeUInt16LE(z.zeit, 12); k.writeUInt16LE(z.datum, 14); k.writeUInt32LE(z.crc, 16); k.writeUInt32LE(z.gepackt, 20); k.writeUInt32LE(z.roh, 24);
+    k.writeUInt16LE(z.name.length, 28); k.writeUInt32LE(z.ordner ? 0x10 : 0x20, 38); k.writeUInt32LE(z.offset, 42);
+    teile.push(k, z.name); pos += 46 + z.name.length;
+  }
+  const ende = Buffer.alloc(22);
+  ende.writeUInt32LE(0x06054b50, 0); ende.writeUInt16LE(zentral.length, 8); ende.writeUInt16LE(zentral.length, 10); ende.writeUInt32LE(pos - cdStart, 12); ende.writeUInt32LE(cdStart, 16);
+  teile.push(ende);
+  return Buffer.concat(teile);
+}
+
+module.exports = { packe, inhalt, entpacke, eintragStrom, leseAlle, schreibeAlle, ZipFehler };

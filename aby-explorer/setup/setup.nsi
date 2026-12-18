@@ -3,7 +3,7 @@
 ;
 ; Bauen: makensis setup.nsi
 ; Erwartet im übergeordneten Ordner (aby-explorer\):
-;   ab-node.exe (= node.exe v22 win-x64, umbenannt), server.js, zip.js, LIESMICH.txt, programm\, helfer\ab-helfer.exe,
+;   ab-node.exe (= node.exe v22 win-x64, umbenannt), server.js, zip.js, eigenschaften.js, volltext.js, LIESMICH.txt, programm\, helfer\ab-helfer.exe,
 ;   fenster\AB-Dateibrowser.exe, fenster\Microsoft.Web.WebView2.Core.dll, fenster\Microsoft.Web.WebView2.WinForms.dll,
 ;   fenster\WebView2Loader.dll (x64)
 Unicode true
@@ -15,7 +15,7 @@ ManifestDPIAware true
 
 !define NAME "AB-Dateibrowser"
 !ifndef VERSION
-  !define VERSION "0.4.1"
+  !define VERSION "0.5"
 !endif
 !define FIRMA "Andreas Beyer"
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAME}"
@@ -94,6 +94,8 @@ Section "Programm (erforderlich)" SecProgramm
   File "..\ab-node.exe"
   File "..\server.js"
   File "..\zip.js"
+  File "..\eigenschaften.js"
+  File "..\volltext.js"
   File "..\LIESMICH.txt"
   SetOutPath "$INSTDIR\programm"
   File /r "..\programm\*.*"
@@ -174,6 +176,8 @@ Section "Uninstall"
   Delete "$INSTDIR\ab-node.exe"
   Delete "$INSTDIR\server.js"
   Delete "$INSTDIR\zip.js"
+  Delete "$INSTDIR\eigenschaften.js"
+  Delete "$INSTDIR\volltext.js"
   Delete "$INSTDIR\LIESMICH.txt"
   Delete "$INSTDIR\Deinstallieren.exe"
   RMDir "$INSTDIR"

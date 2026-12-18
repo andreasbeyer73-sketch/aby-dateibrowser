@@ -1,8 +1,8 @@
-﻿AB-Dateibrowser – Version 0.4.1 (Entwurf)
+﻿AB-Dateibrowser – Version 0.5 (Entwurf)
 Entwicklung: Andreas Beyer
 
 INSTALLIEREN (empfohlen)
-1. AB-Dateibrowser-Setup-0.4.1.exe starten (bei der Zip-Lieferung vorher entpacken).
+1. AB-Dateibrowser-Setup-0.5.exe starten (bei der Zip-Lieferung vorher entpacken).
    Falls Windows SmartScreen warnt: "Weitere Informationen" -> "Trotzdem ausführen".
    Das Setup ist nicht digital signiert, deshalb kommt diese Warnung.
 2. Auswahl: Desktop-Verknüpfung und Rechtsklick "Mit AB-Dateibrowser öffnen" (beides vorbelegt).
@@ -29,6 +29,17 @@ WAS DER AB-DATEIBROWSER KANN
 - Dateien per Ziehen verschieben (Strg = kopieren), auch auf Tabs, Ordner und Favoriten
 - ZIP: Rechtsklick -> "Zu ZIP packen", "Entpacken nach ...", "Hier entpacken", "Entpacken in Fenster".
   Die Vorschau zeigt den Inhalt eines ZIPs, einzelne Dateien daraus lassen sich ansehen.
+- Eigenschaften und Ersteller (Rechtsklick oder Alt+Enter): Titel, Betreff, Autor, Stichwörter,
+  Kommentar, Firma, Copyright, Datum im Dokument. Für Word, Excel, PowerPoint (.docx/.xlsx/.pptx),
+  PDF, JPG (EXIF, auch Kamera, Belichtung, GPS) und PNG. Auch für viele Dateien gleichzeitig.
+  "Meine Angaben" (Autor, Firma, Copyright) einmal merken und mit einem Klick eintragen.
+  Datei-Datum (erstellt/geändert), Schreibschutz und Versteckt ändern. Strg+Z macht es rückgängig.
+  Hinweis: Alte Formate (.doc/.xls) und digital signierte PDFs werden nicht verändert.
+- Volltextsuche (Knopf mit Dokument und Lupe neben dem Filter): findet Wörter im Inhalt von Word,
+  Excel, PowerPoint, OpenDocument, PDF (Textebene, auch OCR-PDFs) und Textdateien, mit Unterordnern.
+  Mehrere Wörter = alle müssen vorkommen, "in Anführungszeichen" = genaue Wortfolge.
+  Reine Bild-Scans ohne Texterkennung enthalten keinen Text und werden nicht gefunden.
+  Der gelesene Text wird zwischengespeichert, die zweite Suche ist deutlich schneller.
 - OneDrive steht im Schnellzugriff (privat und Arbeit/Schule)
 - Vorschau: PDF, Bilder, Text, Word, Excel, Video, Audio, ZIP; Leertaste = Großansicht mit Blättern
 - PDF-Miniaturen in der Kachelansicht

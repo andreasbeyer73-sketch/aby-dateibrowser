@@ -15,8 +15,10 @@ const os = require('os');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const zip = require('./zip');
+const eig = require('./eigenschaften');
+const volltext = require('./volltext');
 
-const VERSION = '0.4.1 (Entwurf)';
+const VERSION = '0.5 (Entwurf)';
 let PORT = parseInt(process.env.AB_PORT || '8091', 10);
 const WIN = process.platform === 'win32';
 const PROGRAMM = path.join(__dirname, 'programm');
@@ -206,6 +208,20 @@ async function suche(start, begriff, versteckte) {
   return { eintraege: treffer, unvollstaendig: warteschlange.length > 0 || treffer.length >= 500 };
 }
 
+// ---------- Volltextsuche ----------
+let vtSpeicher = null; let vtLaeuft = 0;
+async function volltextSuche(start, q, versteckte) {
+  if (!vtSpeicher) vtSpeicher = new volltext.Speicher(path.join(DATEN, 'volltext.json'));
+  if (vtLaeuft > 1) throw new Fehler(429, 'Es laufen schon zwei Volltextsuchen. Bitte kurz warten.');
+  vtLaeuft++;
+  try {
+    return await volltext.suche(start, q, {
+      speicher: vtSpeicher, versteckte, ausschliessen: p => schluessel(p) === schluessel(DATEN),
+      eintrag: async (p, st) => { const e = { name: path.basename(p), pfad: p, ordner: false, groesse: st.size, geaendert: st.mtimeMs, erstellt: st.birthtimeMs || st.ctimeMs }; const f = meta.farben[schluessel(p)]; if (f) e.farbe = f; return e; }
+    });
+  } finally { vtLaeuft--; }
+}
+
 // ---------- Doppelte Dateien (gleiche Größe → gleicher Inhalt per SHA-1) ----------
 async function duplikate(start, minGroesse) {
   const nachGroesse = new Map(); const ende = Date.now() + 20000; let n = 0; const stapel = [start];
@@ -262,12 +278,61 @@ async function endgueltig(id) {
   papierkorb = papierkorb.filter(x => x.id !== id); await speicherePK();
 }
 
+// ---------- Eigenschaften und Attribute ----------
+function attribAufruf(args) { return new Promise(ok => execFile('attrib', args, { windowsHide: true, encoding: 'utf8' }, (e, out) => ok(e ? null : String(out || '')))); }
+async function dateiAttribute(p) {
+  const st = await fsp.stat(p);
+  let versteckt = path.basename(p).startsWith('.'), schreibschutz = !(st.mode & 0o200);
+  if (WIN) { const out = await attribAufruf([p]); if (out) { const vorn = out.split(/\r?\n/)[0].slice(0, Math.max(0, out.toLowerCase().indexOf(p.toLowerCase()))); versteckt = /H/.test(vorn); schreibschutz = /R/.test(vorn); } }
+  return { erstellt: st.birthtimeMs, geaendert: st.mtimeMs, zugriff: st.atimeMs, groesse: st.size, ordner: st.isDirectory(), schreibschutz, versteckt, erstelltAenderbar: helferDa() };
+}
+async function setzeSchreibschutz(p, an) { const st = await fsp.stat(p); await fsp.chmod(p, an ? (st.mode & ~0o222) : (st.mode | 0o200)); }
+async function setzeVersteckt(p, an) { if (WIN) { const r = await attribAufruf([an ? '+H' : '-H', p]); if (r == null) throw new Fehler(400, 'Attribut „Versteckt“ konnte nicht gesetzt werden.'); } }
+// Zeiten/Attribute setzen; Rückgabe: Fehlertexte
+async function setzeDateiAngaben(p, d) {
+  const f = [];
+  if (typeof d.versteckt === 'boolean') { try { await setzeVersteckt(p, d.versteckt); } catch (e) { f.push(e.message); } }
+  if (d.geaendert) { try { const st = await fsp.stat(p); await fsp.utimes(p, st.atime, new Date(d.geaendert)); } catch (e) { f.push('Änderungsdatum: ' + fehlerText(e)); } }
+  if (d.erstellt) {
+    if (helferDa()) { const r = await helfer(['erstellt', new Date(d.erstellt).toISOString(), '--', p]); f.push(...r.fehler); }
+    else f.push('Das Erstellungsdatum lässt sich nur unter Windows ändern.');
+  }
+  if (typeof d.schreibschutz === 'boolean') { try { await setzeSchreibschutz(p, d.schreibschutz); } catch (e) { f.push('Schreibschutz: ' + fehlerText(e)); } }
+  return f;
+}
+async function eigenschaftenSchreiben(b) {
+  const pfade = (b.pfade || []).map(pruefePfad); const felder = b.felder || {}; const opt = b.opt || {}; const d = b.datei || {};
+  const fehler = [], vorher = []; let ok = 0;
+  for (const p of pfade) {
+    const name = path.basename(p);
+    try {
+      const alt = await dateiAttribute(p);
+      const v = { pfad: p, erstellt: alt.erstellt, geaendert: alt.geaendert, schreibschutz: alt.schreibschutz, versteckt: alt.versteckt, altId: null };
+      if (!alt.ordner && eig.formatVon(p) && (Object.keys(felder).length || opt.gpsEntfernen)) {
+        const neu = await eig.schreiben(p, felder, opt);
+        if (neu) {
+          v.altId = await sicherungAnlegen(p);
+          if (alt.schreibschutz) await setzeSchreibschutz(p, false);
+          try { await fsp.writeFile(p, neu); }                       // an Ort und Stelle: Erstellungsdatum bleibt
+          finally { if (alt.schreibschutz && d.schreibschutz !== false) await setzeSchreibschutz(p, true).catch(() => {}); }
+          if (opt.zeitBehalten !== false && !d.geaendert) await fsp.utimes(p, new Date(alt.zugriff), new Date(alt.geaendert)).catch(() => {});
+        }
+      }
+      const f = await setzeDateiAngaben(p, d);
+      vorher.push(v);
+      if (f.length) fehler.push(...f.map(x => `${name}: ${x}`)); else ok++;
+    } catch (e) { fehler.push(`${name}: ${e instanceof eig.EigFehler || e instanceof Fehler ? e.message : fehlerText(e)}`); }
+  }
+  return { ok, fehler, vorher };
+}
+
 // ---------- API ----------
 const api = {
   'GET /api/ich': async () => ({ app: 'AB-Dateibrowser', version: VERSION, windows: WIN, trenner: path.sep, home: os.homedir(), demo: false }),
   'GET /api/orte': async () => Object.assign(await laufwerke(), { favoriten: meta.favoriten }),
   'GET /api/liste': async q => { const p = pruefePfad(q.get('pfad')); return { pfad: p, eltern: path.dirname(p) === p ? null : path.dirname(p), eintraege: await liste(p, q.get('versteckte') === '1') }; },
   'GET /api/suche': async q => suche(pruefePfad(q.get('pfad')), q.get('q'), q.get('versteckte') === '1'),
+  'GET /api/volltext': async q => volltextSuche(pruefePfad(q.get('pfad')), q.get('q'), q.get('versteckte') === '1'),
   'GET /api/info': async q => ordnerInfo(pruefePfad(q.get('pfad'))),
   'GET /api/meta': async () => ({ vorlagen: meta.vorlagen, dokumentarten: meta.dokumentarten, muster: meta.muster }),
   'POST /api/meta': async b => {
@@ -351,8 +416,8 @@ const api = {
     }
     return { ok: true, fehler: [] };
   },
-  'GET /api/einst': async () => Object.assign({ helfer: helferDa(), windows: WIN }, meta.einst),
-  'POST /api/einst': async b => { if (['windows', 'eigen'].includes(b.papierkorb)) meta.einst.papierkorb = b.papierkorb; if (typeof b.explorerFarben === 'boolean') meta.einst.explorerFarben = b.explorerFarben; await speichereMeta(); return meta.einst; },
+  'GET /api/einst': async () => Object.assign({ helfer: helferDa(), windows: WIN }, meta.einst, { meineAngaben: meta.meineAngaben || {} }),
+  'POST /api/einst': async b => { if (['windows', 'eigen'].includes(b.papierkorb)) meta.einst.papierkorb = b.papierkorb; if (typeof b.explorerFarben === 'boolean') meta.einst.explorerFarben = b.explorerFarben; if (b.meineAngaben && typeof b.meineAngaben === 'object') meta.meineAngaben = Object.fromEntries(Object.entries(b.meineAngaben).filter(([k, v]) => typeof v === 'string' && ['autor', 'firma', 'copyright', 'zuletztVon', 'programm'].includes(k)).map(([k, v]) => [k, v.slice(0, 300)])); await speichereMeta(); return meta.einst; },
   'POST /api/leer-entfernen': async b => {   // nach Rückgängig: angelegte, jetzt leere Ordner wieder entfernen
     for (const x of b.paare || []) {
       let d = pruefePfad(x.ordner); const bis = pruefePfad(x.bis);
@@ -374,6 +439,25 @@ const api = {
     const ziel = await freierName(ordner, pruefeName(name));
     if (quellen.some(q => schluessel(ziel).startsWith(schluessel(q) + path.sep))) throw new Fehler(400, 'Das ZIP kann nicht im gepackten Ordner selbst liegen.');
     return zip.packe(quellen, ziel);
+  },
+  'GET /api/eigenschaften': async q => {
+    const p = pruefePfad(q.get('pfad'));
+    const datei = await dateiAttribute(p);
+    if (datei.ordner) return { format: null, felder: [], werte: {}, info: {}, datei };
+    let r; try { r = await eig.lesen(p); } catch (e) { r = { format: eig.formatVon(p), felder: [], werte: {}, info: {}, fehler: e.message }; }
+    return Object.assign(r, { datei });
+  },
+  'POST /api/eigenschaften': async b => eigenschaftenSchreiben(b),
+  'POST /api/eigenschaften/zurueck': async b => {
+    const fehler = [];
+    for (const v of b.vorher || []) {
+      const p = pruefePfad(v.pfad);
+      try {
+        if (v.altId) { const st = await dateiAttribute(p).catch(() => null); if (st && st.schreibschutz) await setzeSchreibschutz(p, false); await ausPapierkorb(v.altId); }
+        fehler.push(...await setzeDateiAngaben(p, { geaendert: v.geaendert, erstellt: helferDa() ? v.erstellt : null, versteckt: v.versteckt, schreibschutz: v.schreibschutz }));
+      } catch (e) { fehler.push(path.basename(p) + ': ' + (e.message || fehlerText(e))); }
+    }
+    return { fehler };
   },
   'GET /api/zip-inhalt': async q => zip.inhalt(pruefePfad(q.get('pfad'))),
   'POST /api/entpacken': async b => {

@@ -38,7 +38,7 @@ namespace OrdnerFarbe
         static int Main(string[] args)
         {
             try { Console.OutputEncoding = new UTF8Encoding(false); } catch { }
-            if (args.Length == 0) { Console.Error.WriteLine("Aufruf: farbe | zuruecksetzen | papierkorb"); return 2; }
+            if (args.Length == 0) { Console.Error.WriteLine("Aufruf: farbe | zuruecksetzen | papierkorb | erstellt"); return 2; }
             string befehl = args[0].ToLowerInvariant();
             int fehler = 0;
             if (befehl == "farbe")
@@ -100,6 +100,29 @@ namespace OrdnerFarbe
                         Zeile("OK", p, null);
                     }
                     catch (Exception e) { fehler++; Zeile("FEHLER", p, Meldung(e)); }
+                }
+            }
+            else if (befehl == "erstellt")
+            {
+                // erstellt <ISO-Datum> -- pfad...   (Erstellungsdatum setzen; Node kann das nicht)
+                int trenn = Array.IndexOf(args, "--");
+                if (trenn < 2) { Console.Error.WriteLine("Zu wenige Angaben."); return 2; }
+                DateTime zeit = DateTime.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind).ToLocalTime();
+                for (int i = trenn + 1; i < args.Length; i++)
+                {
+                    try
+                    {
+                        if (Directory.Exists(args[i])) Directory.SetCreationTime(args[i], zeit);
+                        else if (File.Exists(args[i]))
+                        {
+                            var attr = File.GetAttributes(args[i]); bool ro = (attr & FileAttributes.ReadOnly) != 0;
+                            if (ro) File.SetAttributes(args[i], attr & ~FileAttributes.ReadOnly);
+                            try { File.SetCreationTime(args[i], zeit); } finally { if (ro) File.SetAttributes(args[i], attr); }
+                        }
+                        else throw new FileNotFoundException("Nicht mehr vorhanden");
+                        Zeile("OK", args[i], null);
+                    }
+                    catch (Exception e) { fehler++; Zeile("FEHLER", args[i], Meldung(e)); }
                 }
             }
             else { Console.Error.WriteLine("Unbekannter Befehl."); return 2; }
