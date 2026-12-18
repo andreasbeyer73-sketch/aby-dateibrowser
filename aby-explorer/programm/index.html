@@ -73,10 +73,9 @@ body.ziehen iframe{pointer-events:none}
 .ort.drop{outline:2px dashed var(--accent);background:var(--accent-weak)}
 .ort svg{flex:none}
 .ort .zahl{margin-left:auto;font-size:11px;color:var(--muted)}
-.signatur{border-top:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:9px;font-size:11px;color:var(--muted);cursor:pointer}
-.signatur img{width:30px;opacity:.75}
-.signatur:hover img{opacity:1}
-.signatur b{color:var(--text);font-weight:600;display:block;font-size:12px}
+.signatur{border-top:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.signatur img{width:34px;opacity:.55;transition:opacity .15s}
+.signatur:hover img{opacity:.9}
 
 /* Fenster */
 #fenster{display:grid;gap:8px;min-height:0;min-width:0;grid-auto-rows:minmax(0,1fr)}
@@ -139,16 +138,16 @@ body.ziehen iframe{pointer-events:none}
 #vorschau .kopf{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;min-height:46px}
 #vorschau .kopf .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 #vInhalt{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel2)}
-#vInhalt iframe{border:0;flex:1;width:100%;background:#fff}
-#vInhalt .bildbox{flex:1;display:grid;place-items:center;padding:12px;min-height:0;overflow:auto}
-#vInhalt .bildbox img{max-width:100%;max-height:100%;object-fit:contain;box-shadow:var(--shadow-lg);border-radius:4px;background:#fff}
-#vInhalt pre{margin:0;padding:12px;white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 Consolas,monospace;flex:1;overflow:auto;background:var(--panel)}
-#vInhalt .seite{background:#fff;color:#222;margin:12px;padding:28px 30px;border-radius:4px;box-shadow:var(--shadow-lg);overflow:auto;font-size:13px}
-#vInhalt .seite table{border-collapse:collapse;font-size:12px}
-#vInhalt .seite td,#vInhalt .seite th{border:1px solid #ddd;padding:3px 6px}
-#vInhalt .nichts{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);padding:20px;text-align:center}
-#vInhalt .nichts svg.gross{width:110px;height:110px}
-#vInhalt video,#vInhalt audio{width:100%;max-height:100%}
+.vi iframe{border:0;flex:1;width:100%;background:#fff}
+.vi .bildbox{flex:1;display:grid;place-items:center;padding:12px;min-height:0;overflow:auto}
+.vi .bildbox img{max-width:100%;max-height:100%;object-fit:contain;box-shadow:var(--shadow-lg);border-radius:4px;background:#fff}
+.vi pre{margin:0;padding:12px;white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 Consolas,monospace;flex:1;overflow:auto;background:var(--panel)}
+.vi .seite{background:#fff;color:#222;margin:12px;padding:28px 30px;border-radius:4px;box-shadow:var(--shadow-lg);overflow:auto;font-size:13px}
+.vi .seite table{border-collapse:collapse;font-size:12px}
+.vi .seite td,.vi .seite th{border:1px solid #ddd;padding:3px 6px}
+.vi .nichts{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);padding:20px;text-align:center}
+.vi .nichts svg.gross{width:110px;height:110px}
+.vi video,.vi audio{width:100%;max-height:100%}
 .details{padding:8px 12px;font-size:12px;border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
 .details dt{color:var(--muted)}
 .details dd{margin:0;word-break:break-all}
@@ -206,6 +205,30 @@ table.vs td.neu{color:var(--ok)}
 .ueber b{color:var(--text)}
 .hilfe-tab td{padding:3px 10px 3px 0;font-size:13px}
 
+/* Großansicht */
+.gross-hg{position:fixed;inset:0;z-index:150;background:rgba(10,12,18,.92);display:flex;flex-direction:column;color:#fff}
+.gross-kopf{display:flex;align-items:center;gap:10px;padding:10px 16px}
+.gross-kopf .t{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gross-kopf button{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff}
+.gross-inhalt{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 64px 16px;position:relative}
+.gross-inhalt #gInh{align-items:stretch;flex:1;min-height:0;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;background:#1a1d24}
+.gross-inhalt .nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;justify-content:center;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff}
+.gross-inhalt .nav.l{left:10px}.gross-inhalt .nav.r{right:10px}
+#gInh .bildbox,.vi .bildbox{cursor:zoom-in}
+.bildbox.voll{place-items:start;cursor:zoom-out!important}
+.bildbox.voll img{max-width:none!important;max-height:none!important}
+#gInh pre{background:#fff;color:#222}
+#gInh .seite{align-self:center;width:min(900px,100%);margin:16px auto}
+#gInh .bildbox img{box-shadow:none}
+#gInh .nichts{color:#ccc}
+/* Kacheln: PDF-Miniatur */
+.pdfmini{display:grid;place-items:center;width:100%;height:100%}
+.kachel .bild img.mini{height:94%;width:auto;max-width:100%;max-height:100%;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.25);background:#fff}
+.werkzeuge select{padding:4px 6px;font-size:13px}
+.werkzeuge input[type=range]{width:90px}
+.tiefknopf.an{background:var(--accent-weak);border-color:var(--accent);color:var(--accent)}
+.zeile .ort{color:var(--muted);font-size:11px;margin-left:6px}
+
 /* Meldungen */
 #meldungen{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:300;align-items:center}
 .meldung{background:#1d2433;color:#fff;padding:9px 14px;border-radius:10px;box-shadow:var(--shadow-lg);font-size:13px;max-width:560px;display:flex;gap:10px;align-items:center}
@@ -233,14 +256,14 @@ table.vs td.neu{color:var(--ok)}
 <main>
   <section class="karte" id="seite">
     <div class="scroll" id="orte"></div>
-    <div class="signatur" id="signatur" title="Über den AB-Dateibrowser"><img class="logo-bild" src="logo-ab-zeichen.png" alt=""><div><b>AB-Dateibrowser</b>Entwickelt von Andreas Beyer</div></div>
+    <div class="signatur" id="signatur" title="Über den AB-Dateibrowser"><img class="logo-bild" src="logo-ab-zeichen.png" alt="AB"></div>
   </section>
   <div class="trenner" data-var="--seite" data-min="160" data-max="420"></div>
   <div id="fenster"></div>
   <div class="trenner v" data-var="--vorschau" data-min="240" data-max="1100" data-rechts="1"></div>
   <section class="karte" id="vorschau">
-    <div class="kopf"><span class="t" id="vTitel">Vorschau</span><button class="flach" id="vGroesser" title="Vorschau breiter"></button></div>
-    <div id="vInhalt"><div class="nichts">Datei anklicken, um sie hier zu sehen.</div></div>
+    <div class="kopf"><span class="t" id="vTitel">Vorschau</span><button class="flach" id="vVoll" title="Großansicht (Leertaste), mit ← → blättern"></button><button class="flach" id="vGroesser" title="Vorschau breiter"></button></div>
+    <div id="vInhalt" class="vi"><div class="nichts">Datei anklicken, um sie hier zu sehen.</div></div>
     <dl class="details" id="vDetails" hidden></dl>
     <div class="vknoepfe" id="vKnoepfe" hidden></div>
   </section>
@@ -277,6 +300,7 @@ const P = {
   bild: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>', platte: '<rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 17h.01M10 17h.01M4 13l3-9h10l3 9"/>',
   datei: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>', sort: '<path d="M3 6h18M6 12h12M10 18h4"/>',
   breiter: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  suche: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/>', zurueckDreh: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', vollbild: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
   pfeilR: '<path d="M5 12h14M13 6l6 6-6 6"/>', zurueckholen: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>'
 };
 const ikon = (n, extra = '') => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${P[n] || ''}</svg>`;
@@ -316,6 +340,8 @@ function dateiSvg(name, groesse = 64) {
   return `<svg viewBox="0 0 256 256" width="${groesse}" height="${groesse}"><path d="M60 16h96l60 60v148a16 16 0 0 1-16 16H60a16 16 0 0 1-16-16V32a16 16 0 0 1 16-16z" fill="#fff" stroke="#d0d5dd" stroke-width="6"/><path d="M156 16v44a16 16 0 0 0 16 16h44" fill="#eef0f3" stroke="#d0d5dd" stroke-width="6"/>
 <rect x="28" y="132" width="${t.length > 3 ? 172 : 140}" height="72" rx="12" fill="${f}"/>${groesse >= 24 ? `<text x="${28 + (t.length > 3 ? 86 : 70)}" y="170" text-anchor="middle" dominant-baseline="central" font-size="${t.length > 3 ? 46 : 52}" font-weight="800" fill="#fff" font-family="Segoe UI,sans-serif">${esc(t)}</text>` : ''}</svg>`;
 }
+const TYPFILTER = [['', 'Alle Typen'], ['ordner', 'Nur Ordner'], ['pdf', 'PDF'], ['bild', 'Bilder'], ['text', 'Word / Text'], ['tabelle', 'Excel / Tabellen'], ['medien', 'Audio / Video'], ['archiv', 'Archive']];
+const TYPGRUPPE = { pdf: /^pdf$/, bild: /^(jpe?g|png|gif|webp|bmp|svg|heic|tiff?|avif)$/, text: /^(docx?|odt|rtf|txt|md|log)$/, tabelle: /^(xlsx?|csv|ods)$/, medien: /^(mp4|mov|webm|avi|mkv|mp3|wav|m4a|ogg)$/, archiv: /^(zip|rar|7z|tar|gz)$/ };
 const istBild = n => /\.(jpe?g|png|gif|webp|bmp|svg|avif)$/i.test(n);
 
 // ---------- Formate ----------
@@ -368,7 +394,7 @@ const S = {
 let fensterZaehler = 0;
 function neuesFenster(pfad) {
   const f = { id: ++fensterZaehler, pfad, verlauf: [], vi: -1, eintraege: [], auswahl: new Set(), anker: null, fokus: null,
-    sort: JSON.parse(localStorage.getItem('ab.sort') || '{"feld":"name","ab":false}'), ansicht: localStorage.getItem('ab.ansicht') || 'liste', filter: '', lade: true, fehler: '' };
+    sort: JSON.parse(localStorage.getItem('ab.sort') || '{"feld":"name","ab":false}'), ansicht: localStorage.getItem('ab.ansicht') || 'liste', filter: '', typ: '', tief: false, suchErg: null, kachel: +(localStorage.getItem('ab.kachel') || 120), lade: true, fehler: '' };
   S.fenster.push(f); return f;
 }
 const aktivesFenster = () => S.fenster[S.aktiv];
@@ -400,7 +426,10 @@ function layoutFenster() {
         <button data-a="loeschen" class="gefahr" title="In den Papierkorb (Entf)">${ikon('korb')}</button>
         <span class="sep"></span>
         <button class="flach" data-a="ansicht" title="Ansicht: Liste / Kacheln">${ikon(f.ansicht === 'liste' ? 'kacheln' : 'liste')}</button>
-        <input type="search" class="filter" placeholder="Filtern …" value="${esc(f.filter)}">
+        ${f.ansicht === 'kacheln' ? `<input type="range" class="kgroesse" min="80" max="260" step="10" value="${f.kachel}" title="Kachelgröße">` : ''}
+        <select class="typfilter" title="Nur bestimmte Dateitypen zeigen">${TYPFILTER.map(([k, t]) => `<option value="${k}" ${f.typ === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <input type="search" class="filter" placeholder="${f.tief ? 'In Unterordnern suchen …' : 'Filtern …'}" value="${esc(f.filter)}">
+        <button class="flach tiefknopf ${f.tief ? 'an' : ''}" data-a="tief" title="Auch in allen Unterordnern suchen">${ikon('suche')}</button>
       </div>
       <div class="kopfzeile" ${f.ansicht === 'kacheln' ? 'hidden' : ''}>
         <span data-s="name">Name</span><span data-s="geaendert">Geändert</span><span data-s="typ">Typ</span><span data-s="groesse">Größe</span>
@@ -420,7 +449,8 @@ const paneEl = i => $(`.pane[data-i="${i}"]`);
 
 function sichtbare(f) {
   const q = f.filter.trim().toLowerCase();
-  const l = f.eintraege.filter(e => !q || e.name.toLowerCase().includes(q));
+  const basis = f.tief && f.suchErg ? f.suchErg : f.eintraege;
+  const l = basis.filter(e => (f.tief && f.suchErg || !q || e.name.toLowerCase().includes(q)) && (!f.typ || (f.typ === 'ordner' ? e.ordner : !e.ordner && TYPGRUPPE[f.typ].test(endung(e.name)))));
   const { feld, ab } = f.sort; const r = ab ? -1 : 1;
   const coll = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
   l.sort((a, b) => {
@@ -449,7 +479,8 @@ function zeichneFenster(i) {
   $('[data-a=hoch]', pane).disabled = !dirname(f.pfad || '') || dirname(f.pfad) === f.pfad;
   $$('.kopfzeile span', pane).forEach(s => { const an = s.dataset.s === f.sort.feld; s.classList.toggle('s', an); s.textContent = s.textContent.replace(/ [▲▼]$/, '') + (an ? (f.sort.ab ? ' ▼' : ' ▲') : ''); });
   const liste = $('.liste', pane);
-  liste.classList.toggle('kacheln', f.ansicht === 'kacheln');
+  liste.classList.toggle('kacheln', f.ansicht === 'kacheln'); liste.style.setProperty('--kachel', f.kachel + 'px');
+  if (f.tief && f.filter.trim().length >= 2 && !f.suchErg) { liste.innerHTML = '<div class="lade">Suche in Unterordnern …</div>'; return; }
   if (f.lade) { liste.innerHTML = '<div class="lade">Wird geladen …</div>'; return; }
   if (f.fehler) { liste.innerHTML = `<div class="leer">${esc(f.fehler)}</div>`; return; }
   const l = sichtbare(f);
@@ -458,20 +489,20 @@ function zeichneFenster(i) {
     const gew = f.auswahl.has(e.pfad) ? ' gew' : '', fok = f.fokus === e.pfad ? ' fokus' : '', aus = ausgeschn.has(e.pfad) ? ' ausgeschnitten' : '';
     const fa = e.farbe; const punkt = fa && !e.ordner ? `<i class="punkt" style="background:${fa.farbe}"></i>` : '';
     if (f.ansicht === 'kacheln') {
-      const bild = e.ordner ? ordnerSvg(fa?.farbe, fa?.symbol, 96) : istBild(e.name) ? `<img loading="lazy" src="${esc(dateiUrl(e.pfad))}" alt="" draggable="false">` : dateiSvg(e.name, 96);
+      const bild = e.ordner ? ordnerSvg(fa?.farbe, fa?.symbol, 96) : istBild(e.name) ? `<img loading="lazy" src="${esc(dateiUrl(e.pfad))}" alt="" draggable="false">` : (endung(e.name) === 'pdf' && !DEMO) ? `<span class="pdfmini" data-pdf="${esc(e.pfad)}" data-t="${e.geaendert}">${dateiSvg(e.name, 96)}</span>` : (DEMO && Demo.mini(e.pfad)) || dateiSvg(e.name, 96);
       return `<div class="kachel${gew}${fok}${aus}" draggable="true" data-p="${esc(e.pfad)}" title="${esc(e.name)}${fa?.notiz ? '\n' + esc(fa.notiz) : ''}">${punkt}<div class="bild">${bild}</div><div class="nm">${esc(e.name)}</div></div>`;
     }
     const ik = e.ordner ? ordnerSvg(fa?.farbe, fa?.symbol, 22) : dateiSvg(e.name, 22);
-    return `<div class="zeile${gew}${fok}${aus}" draggable="true" data-p="${esc(e.pfad)}" ${fa?.notiz ? `title="${esc(fa.notiz)}"` : ''}>${punkt}<span class="ik">${ik}</span><span class="nm">${esc(e.name)}</span><span class="kl">${fDatum(e.geaendert)}</span><span class="kl typ">${esc(typName(e))}</span><span class="kl r gr">${fGroesse(e.groesse)}</span></div>`;
+    return `<div class="zeile${gew}${fok}${aus}" draggable="true" data-p="${esc(e.pfad)}" ${fa?.notiz ? `title="${esc(fa.notiz)}"` : ''}>${punkt}<span class="ik">${ik}</span><span class="nm">${esc(e.name)}${e.ort != null && e.ort !== '' ? `<span class="ort">in ${esc(e.ort)}</span>` : ''}</span><span class="kl">${fDatum(e.geaendert)}</span><span class="kl typ">${esc(typName(e))}</span><span class="kl r gr">${fGroesse(e.groesse)}</span></div>`;
   });
-  liste.innerHTML = teile.join('') || `<div class="leer">${f.filter ? 'Nichts gefunden.' : 'Dieser Ordner ist leer.'}<br><small>Dateien aus einem anderen Fenster hierher ziehen.</small></div>`;
-  zeichneStatus(i);
+  liste.innerHTML = teile.join('') || `<div class="leer">${f.filter || f.typ ? 'Nichts gefunden.' : 'Dieser Ordner ist leer.'}<br><small>${f.filter || f.typ ? '' : 'Dateien aus einem anderen Fenster hierher ziehen.'}</small></div>`;
+  zeichneStatus(i); pdfMiniaturen(liste);
 }
 function zeichneStatus(i) {
   const f = S.fenster[i], pane = paneEl(i); if (!pane) return;
   const l = sichtbare(f), gew = f.eintraege.filter(e => f.auswahl.has(e.pfad));
   const gr = gew.reduce((s, e) => s + (e.groesse || 0), 0);
-  $('.st1', pane).textContent = `${l.length} Elemente`;
+  $('.st1', pane).textContent = `${l.length} Elemente${f.tief && f.suchErg ? ' gefunden (auch in Unterordnern)' + (f.suchUnvoll ? ', Suche gekürzt' : '') : ''}`;
   $('.st2', pane).textContent = gew.length ? `${gew.length} ausgewählt${gr ? ' · ' + fGroesse(gr) : ''}` : '';
 }
 function aktualisiereAuswahl(i) {
@@ -489,15 +520,62 @@ async function lade(i, behalteAuswahl) {
     if (!behalteAuswahl) { f.auswahl.clear(); f.fokus = null; }
     else { const da = new Set(d.eintraege.map(e => e.pfad)); [...f.auswahl].forEach(p => { if (!da.has(p)) f.auswahl.delete(p); }); }
   } catch (e) { f.eintraege = []; f.fehler = e.message; }
-  f.lade = false; zeichneFenster(i);
+  f.lade = false; if (f.tief && f.suchErg) f.suchErg = null, sucheTief(i); zeichneFenster(i);
   if (i === S.aktiv) zeigeVorschau();
-  speichereSitzung();
+  speichereSitzung(); merkeZuletzt(f.pfad);
 }
 function navigiere(i, pfad, ohneVerlauf) {
   const f = S.fenster[i]; if (!pfad) return;
-  const alt = f.pfad; f.pfad = pfad; f.eintraege = []; f.filter = ''; const fi = $('.filter', paneEl(i)); if (fi) fi.value = '';
+  const alt = f.pfad; f.pfad = pfad; f.eintraege = []; f.filter = ''; f.suchErg = null; const fi = $('.filter', paneEl(i)); if (fi) fi.value = '';
   if (!ohneVerlauf) { f.verlauf = f.verlauf.slice(0, f.vi + 1); f.verlauf.push(pfad); f.vi = f.verlauf.length - 1; }
   setzeAktiv(i); lade(i).then(() => { if (alt && f.eintraege.some(e => e.pfad === alt)) { f.fokus = alt; f.auswahl = new Set([alt]); aktualisiereAuswahl(i); sichtbarMachen(i, alt); } });
+}
+async function sucheTief(i) {
+  const f = S.fenster[i]; const q = f.filter.trim(); if (!f.tief || q.length < 2) { f.suchErg = null; return zeichneFenster(i); }
+  const nr = f.suchNr = (f.suchNr || 0) + 1;
+  try { const r = await get('api/suche', { pfad: f.pfad, q, versteckte: S.versteckte ? '1' : '0' }); if (nr !== f.suchNr) return; f.suchErg = r.eintraege; f.suchUnvoll = r.unvollstaendig; }
+  catch (e) { f.suchErg = []; melde(e.message, 'fehler'); }
+  zeichneFenster(i);
+}
+function merkeZuletzt(p) {
+  if (DEMO && !S.zuletztGeladen) return; let l = []; try { l = JSON.parse(localStorage.getItem('ab.zuletzt') || '[]'); } catch (e) {}
+  l = [p, ...l.filter(x => x !== p)].slice(0, 8); try { localStorage.setItem('ab.zuletzt', JSON.stringify(l)); } catch (e) {}
+  zeichneZuletzt();
+}
+function zeichneZuletzt() {
+  const el = $('#zuletzt'); if (!el) return; let l = []; try { l = JSON.parse(localStorage.getItem('ab.zuletzt') || '[]'); } catch (e) {}
+  el.innerHTML = l.length ? '<div class="gruppe">Zuletzt geöffnet</div>' : '';
+  l.slice(0, 6).forEach(p => { const d = h(`<div class="ort" title="${esc(p)}">${ikon('aktual')}<span>${esc(basename(p) || p)}</span></div>`); d.onclick = () => navigiere(S.aktiv, p); dropZiel(d, p); el.append(d); });
+}
+// PDF-Miniaturen (erste Seite) in der Kachelansicht
+const miniCache = new Map(); let miniLaeuft = 0; const miniWarte = [];
+const miniBeob = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { miniBeob.unobserve(e.target); miniWarte.push(e.target); miniWeiter(); } }), { rootMargin: '200px' }) : null;
+function pdfMiniaturen(liste) { $$('.pdfmini', liste).forEach(el => { const k = el.dataset.pdf + '|' + el.dataset.t; if (miniCache.has(k)) el.innerHTML = `<img class="mini" src="${miniCache.get(k)}" alt="">`; else miniBeob?.observe(el); }); }
+async function miniWeiter() {
+  if (miniLaeuft >= 2 || !miniWarte.length) return; const el = miniWarte.shift(); if (!el.isConnected) return miniWeiter();
+  miniLaeuft++;
+  try {
+    await ladeSkript('lib/pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
+    const doc = await pdfjsLib.getDocument({ url: dateiUrl(el.dataset.pdf), disableAutoFetch: true }).promise; const seite = await doc.getPage(1);
+    const v0 = seite.getViewport({ scale: 1 }); const v = seite.getViewport({ scale: 260 / Math.max(v0.width, v0.height) });
+    const c = document.createElement('canvas'); c.width = v.width; c.height = v.height; await seite.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+    const url = c.toDataURL('image/jpeg', .8); miniCache.set(el.dataset.pdf + '|' + el.dataset.t, url); el.innerHTML = `<img class="mini" src="${url}" alt="">`; doc.destroy();
+  } catch (e) { /* Symbol bleibt */ }
+  miniLaeuft--; miniWeiter();
+}
+// ---------- Rückgängig (Strg+Z) ----------
+S.rueck = [];
+function merkeRueck(text, schritt) { if (schritt) { S.rueck.push(Object.assign({ text }, schritt)); S.rueck = S.rueck.slice(-30); } }
+async function rueckgaengig() {
+  const r = S.rueck.pop(); if (!r) return melde('Nichts zum Rückgängigmachen.');
+  try {
+    if (r.typ === 'umbenennen') await post('api/umbenennen', { aenderungen: r.paare.map(x => ({ pfad: x.nach, neu: basename(x.von) })) });
+    else if (r.typ === 'verschieben') for (const x of r.paare) await post('api/verschieben', { quellen: [x.nach], ziel: dirname(x.von) });
+    else if (r.typ === 'kopieren') await post('api/loeschen', { pfade: r.paare.map(x => x.nach) });
+    else if (r.typ === 'loeschen') await post('api/papierkorb/wiederherstellen', { ids: r.ids });
+    else if (r.typ === 'farbe') for (const x of r.vorher) await post('api/farbe', { pfade: [x.pfad], farbe: x.farbe?.farbe || null, symbol: x.farbe?.symbol, notiz: x.farbe?.notiz });
+    melde('Rückgängig: ' + r.text); ladeAlle(); ladeOrte();
+  } catch (e) { melde(e.message, 'fehler'); }
 }
 const ladeAlle = () => S.fenster.forEach((f, i) => lade(i, true));
 function ladeBetroffene(...ordner) {
@@ -523,9 +601,12 @@ function verdrahteFenster(pane, f, i) {
     else if (a === 'umbenennen') umbenennenStart(i);
     else if (a === 'farbe') farbDialog(gewaehlte(f));
     else if (a === 'loeschen') loeschen(i);
+    else if (a === 'tief') { f.tief = !f.tief; f.suchErg = null; layoutFenster(); if (f.tief) { $('.filter', paneEl(i)).focus(); sucheTief(i); } }
     else if (a === 'ansicht') { f.ansicht = f.ansicht === 'liste' ? 'kacheln' : 'liste'; localStorage.setItem('ab.ansicht', f.ansicht); layoutFenster(); }
   });
-  $('.filter', pane).addEventListener('input', ev => { f.filter = ev.target.value; zeichneFenster(i); });
+  $('.filter', pane).addEventListener('input', ev => { f.filter = ev.target.value; if (f.tief) { f.suchErg = null; clearTimeout(f.suchTimer); f.suchTimer = setTimeout(() => sucheTief(i), 350); } zeichneFenster(i); });
+  $('.typfilter', pane).addEventListener('change', ev => { f.typ = ev.target.value; zeichneFenster(i); });
+  $('.kgroesse', pane)?.addEventListener('input', ev => { f.kachel = +ev.target.value; localStorage.setItem('ab.kachel', f.kachel); $('.liste', pane).style.setProperty('--kachel', f.kachel + 'px'); });
   $$('.kopfzeile span', pane).forEach(s => s.onclick = () => { if (f.sort.feld === s.dataset.s) f.sort.ab = !f.sort.ab; else f.sort = { feld: s.dataset.s, ab: s.dataset.s !== 'name' }; localStorage.setItem('ab.sort', JSON.stringify(f.sort)); zeichneFenster(i); });
   // Adresse eintippen
   $('.adresse', pane).addEventListener('click', ev => {
@@ -600,7 +681,8 @@ function dropZiel(el, zielPfad, markEl) {
 async function uebertrage(pfade, ziel, kopieren) {
   try {
     const r = await post('api/verschieben', { quellen: pfade, ziel, kopieren });
-    meldeErgebnis(r, kopieren ? 'kopiert' : 'verschoben');
+    if (r.paare?.length) merkeRueck(`${r.paare.length} ${kopieren ? 'kopiert' : 'verschoben'}`, { typ: kopieren ? 'kopieren' : 'verschieben', paare: r.paare });
+    if (r.fehler.length) meldeErgebnis(r, kopieren ? 'kopiert' : 'verschoben'); else if (r.ok) melde(`${r.ok} ${kopieren ? 'kopiert' : 'verschoben'}.`, '', { text: 'Rückgängig', aktion: rueckgaengig });
     ladeBetroffene(ziel, ...pfade.map(dirname));
   } catch (e) { melde(e.message, 'fehler'); }
 }
@@ -627,7 +709,7 @@ function inlineUmbenennen(i, p) {
     if (fertig) return; fertig = true;
     const neu = inp.value.trim();
     if (!speichern || !neu || neu === alt) return zeichneFenster(i);
-    try { const r = await post('api/umbenennen', { aenderungen: [{ pfad: p, neu }] }); if (r.fehler.length) melde(r.fehler[0], 'fehler'); const np = join(dirname(p), neu); await lade(i, true); if (r.ok) { f.auswahl = new Set([np]); f.fokus = np; aktualisiereAuswahl(i); zeigeVorschau(); } ladeBetroffene(dirname(p)); }
+    try { const r = await post('api/umbenennen', { aenderungen: [{ pfad: p, neu }] }); if (r.fehler.length) melde(r.fehler[0], 'fehler'); if (r.paare?.length) merkeRueck(`„${alt}“ umbenannt`, { typ: 'umbenennen', paare: r.paare }); const np = join(dirname(p), neu); await lade(i, true); if (r.ok) { f.auswahl = new Set([np]); f.fokus = np; aktualisiereAuswahl(i); zeigeVorschau(); } ladeBetroffene(dirname(p)); }
     catch (x) { melde(x.message, 'fehler'); zeichneFenster(i); }
   };
   inp.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') ende(true); if (ev.key === 'Escape') ende(false); };
@@ -640,18 +722,19 @@ async function loeschen(i, endgueltig) {
   try {
     const r = await post('api/loeschen', { pfade: g.map(e => e.pfad), endgueltig: !!endgueltig });
     if (r.fehler.length) meldeErgebnis(r, 'gelöscht');
-    else melde(`${r.ok} ${r.ok === 1 ? 'Element' : 'Elemente'} ${endgueltig ? 'endgültig gelöscht' : 'in den Papierkorb gelegt'}.`, '', endgueltig ? null : { text: 'Rückgängig', aktion: wiederherstellenLetzte(r.ok) });
+    else melde(`${r.ok} ${r.ok === 1 ? 'Element' : 'Elemente'} ${endgueltig ? 'endgültig gelöscht' : 'in den Papierkorb gelegt'}.`, '', endgueltig ? null : { text: 'Rückgängig', aktion: rueckgaengig });
+    if (!endgueltig && r.ids?.length) merkeRueck(`${r.ids.length} gelöscht`, { typ: 'loeschen', ids: r.ids });
     ladeBetroffene(f.pfad); ladeOrte();
   } catch (e) { melde(e.message, 'fehler'); }
 }
-const wiederherstellenLetzte = n => async () => {
-  const pk = await get('api/papierkorb'); const ids = pk.eintraege.slice(0, n).map(e => e.id);
-  await post('api/papierkorb/wiederherstellen', { ids }); ladeAlle(); ladeOrte(); melde('Wiederhergestellt.');
-};
 function kopieren(i, aus) { const g = gewaehlte(S.fenster[i]); if (!g.length) return; S.ablage = { pfade: g.map(e => e.pfad), kopieren: !aus }; melde(`${g.length} ${aus ? 'ausgeschnitten' : 'kopiert'} – mit Strg+V im Zielordner einfügen.`); S.fenster.forEach((_, k) => zeichneFenster(k)); }
 async function einfuegen(i, ziel) {
   if (!S.ablage) return; const a = S.ablage; if (!a.kopieren) S.ablage = null;
   await uebertrage(a.pfade, ziel || S.fenster[i].pfad, a.kopieren);
+}
+async function inNeuenOrdner(i, g) {
+  const f = S.fenster[i]; const n = await eingabe('Name des neuen Ordners', g.length === 1 ? g[0].name.replace(/\.[^.]+$/, '') : 'Neuer Ordner'); if (!n) return;
+  try { const r = await post('api/ordner-neu', { pfad: f.pfad, name: n }); await uebertrage(g.map(e => e.pfad), r.pfad, false); } catch (e) { melde(e.message, 'fehler'); }
 }
 function schliesseFenster(i) { if (S.fenster.length < 2) return; S.fenster.splice(i, 1); S.aktiv = Math.min(S.aktiv, S.fenster.length - 1); layoutFenster(); speichereSitzung(); }
 function fensterHinzu(pfad) {
@@ -690,6 +773,7 @@ function kontextmenue(x, y, i) {
     { text: 'Neuer Ordner', ik: ikon('neuOrdner'), k: 'Strg+Umsch+N', aktion: () => neuerOrdner(i) },
     { text: 'Neues Textdokument', ik: ikon('datei'), aktion: async () => { try { const r = await post('api/datei-neu', { pfad: f.pfad }); await lade(i); inlineUmbenennen(i, r.pfad); } catch (e) { melde(e.message, 'fehler'); } } },
     { text: 'Einfügen', ik: ikon('einf'), k: 'Strg+V', aus: !S.ablage, aktion: () => einfuegen(i) },
+    { text: 'Rückgängig' + (S.rueck.length ? ': ' + S.rueck[S.rueck.length - 1].text : ''), ik: ikon('zurueckDreh'), k: 'Strg+Z', aus: !S.rueck.length, aktion: rueckgaengig },
     '-',
     { text: 'Alles auswählen', k: 'Strg+A', aktion: () => { f.auswahl = new Set(sichtbare(f).map(e => e.pfad)); aktualisiereAuswahl(i); } },
     { text: 'Sortieren nach', ik: ikon('sort'), unter: [['name', 'Name'], ['geaendert', 'Änderungsdatum'], ['typ', 'Typ'], ['groesse', 'Größe']].map(([k, t]) => ({ text: t + (f.sort.feld === k ? (f.sort.ab ? '  ▼' : '  ▲') : ''), aktion: () => { f.sort = { feld: k, ab: f.sort.feld === k ? !f.sort.ab : k !== 'name' }; zeichneFenster(i); } })) },
@@ -705,6 +789,8 @@ function kontextmenue(x, y, i) {
     g.length === 1 && { text: 'Umbenennen mit Vorlage …', ik: ikon('serie'), aktion: () => serienDialog(i, g) },
     { text: 'Einfärben', ik: ikon('farbe'), unter: [...vorl, '-', { text: 'Eigene Farbe und Symbol …', ik: ikon('farbe'), aktion: () => farbDialog(g) }, { text: 'Farbe entfernen', ik: ikon('x'), aus: !g.some(e => e.farbe), aktion: () => setzeFarbe(g, null) }] },
     '-',
+    !eins?.ordner && eins && { text: 'Großansicht', ik: ikon('vollbild'), k: 'Leertaste', aktion: () => grossansicht(i) },
+    { text: 'In neuen Ordner verschieben …', ik: ikon('neuOrdner'), aktion: () => inNeuenOrdner(i, g) },
     { text: 'Ausschneiden', ik: ikon('schere'), k: 'Strg+X', aktion: () => kopieren(i, true) },
     { text: 'Kopieren', ik: ikon('kopie'), k: 'Strg+C', aktion: () => kopieren(i, false) },
     eins?.ordner && S.ablage && { text: 'In diesen Ordner einfügen', ik: ikon('einf'), aktion: () => einfuegen(i, eins.pfad) },
@@ -744,6 +830,7 @@ async function ladeOrte() {
   };
   gruppe('Schnellzugriff', S.orte.schnell || [], 'haus');
   gruppe('Favoriten', S.orte.favoriten || [], 'stern', true);
+  el.append(h('<div id="zuletzt"></div>')); zeichneZuletzt();
   gruppe('Laufwerke', S.orte.laufwerke || [], 'platte');
   el.append(h('<div class="gruppe">Werkzeuge</div>'));
   const k = h(`<div class="ort">${ikon('korb')}<span>Papierkorb</span><span class="zahl">${pk || ''}</span></div>`); k.onclick = papierkorbDialog; el.append(k);
@@ -784,24 +871,54 @@ async function zeigeVorschau() {
     get('api/info', { pfad: e.pfad }).then(r => { if (nr === vorschauNr && $('#vOrdnerInfo')) $('#vOrdnerInfo').textContent = `${r.ordner} Ordner · ${r.dateien} Dateien · ${fGroesse(r.groesse)}${r.unvollstaendig ? ' (mindestens)' : ''}`; }).catch(() => {});
     return;
   }
-  if (DEMO && Demo.vorschau(e.pfad)) { inh.innerHTML = Demo.vorschau(e.pfad); return; }
+  await fuelleInhalt(e, inh, () => nr === vorschauNr);
+}
+async function fuelleInhalt(e, inh, aktuell) {
+  const x = endung(e.name), url = dateiUrl(e.pfad);
+  if (DEMO && Demo.vorschau(e.pfad)) { inh.innerHTML = Demo.vorschau(e.pfad); $$('.bildbox', inh).forEach(b => b.onclick = () => b.classList.toggle('voll')); return; }
   if (istBild(e.name)) inh.innerHTML = `<div class="bildbox"><img src="${esc(url)}" alt=""></div>`;
   else if (x === 'pdf') inh.innerHTML = `<iframe src="${esc(url)}#toolbar=1&view=FitH" title="PDF-Vorschau"></iframe>`;
   else if (/^(mp4|webm|mov|m4v)$/.test(x)) inh.innerHTML = `<div class="bildbox"><video src="${esc(url)}" controls></video></div>`;
   else if (/^(mp3|wav|ogg|m4a)$/.test(x)) inh.innerHTML = `<div class="nichts">${dateiSvg(e.name, 110)}<audio src="${esc(url)}" controls></audio></div>`;
   else if (/^(txt|md|log|csv|json|xml|ini|bat|cmd|ps1|js|css|html|sql|yml|yaml|cfg|conf)$/.test(x) || e.groesse === 0) {
     inh.innerHTML = '<div class="lade">Wird geladen …</div>';
-    try { const t = await (await fetch(url, { headers: { Range: 'bytes=0-300000' } })).text(); if (nr === vorschauNr) { inh.innerHTML = '<pre></pre>'; $('pre', inh).textContent = t || '(leere Datei)'; } } catch (er) { inh.innerHTML = `<div class="nichts">Vorschau nicht möglich.</div>`; }
+    try { const t = await (await fetch(url, { headers: { Range: 'bytes=0-300000' } })).text(); if (aktuell()) { inh.innerHTML = '<pre></pre>'; $('pre', inh).textContent = t || '(leere Datei)'; } } catch (er) { inh.innerHTML = `<div class="nichts">Vorschau nicht möglich.</div>`; }
   } else if (x === 'docx' || x === 'xlsx' || x === 'xls') {
     inh.innerHTML = '<div class="lade">Wird geladen …</div>';
     try {
-      const buf = await (await fetch(url)).arrayBuffer(); if (nr !== vorschauNr) return;
+      const buf = await (await fetch(url)).arrayBuffer(); if (!aktuell()) return;
       let html;
       if (x === 'docx') { await ladeSkript('lib/mammoth.browser.min.js'); html = (await mammoth.convertToHtml({ arrayBuffer: buf })).value; }
       else { await ladeSkript('lib/xlsx.full.min.js'); const wb = XLSX.read(buf, { type: 'array' }); html = wb.SheetNames.slice(0, 3).map(n => `<h4>${esc(n)}</h4>` + XLSX.utils.sheet_to_html(wb.Sheets[n], { header: '', footer: '' }).replace(/^[\s\S]*?<table/, '<table').replace(/<\/table>[\s\S]*$/, '</table>')).join(''); }
-      if (nr === vorschauNr) inh.innerHTML = `<div class="seite">${html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+=/gi, ' data-x=')}</div>`;
+      if (aktuell()) inh.innerHTML = `<div class="seite">${html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+=/gi, ' data-x=')}</div>`;
     } catch (er) { inh.innerHTML = `<div class="nichts">${dateiSvg(e.name, 110)}Vorschau nicht möglich.</div>`; }
   } else inh.innerHTML = `<div class="nichts">${dateiSvg(e.name, 120)}<div>Für diesen Dateityp gibt es keine Vorschau.<br><small>Doppelklick öffnet die Datei im passenden Programm.</small></div></div>`;
+  $$('.bildbox', inh).forEach(b => b.onclick = () => b.classList.toggle('voll'));
+}
+function grossansicht(i) {
+  const f = S.fenster[i]; const dateien = sichtbare(f).filter(e => !e.ordner); if (!dateien.length) return;
+  let k = Math.max(0, dateien.findIndex(e => e.pfad === f.fokus));
+  const hg = h(`<div class="gross-hg"><div class="gross-kopf"><span class="t"></span><span class="z" style="opacity:.7;font-size:13px"></span><button data-g="umb">${ikon('stift')} Umbenennen</button><button data-g="zu">${ikon('x')} Schließen</button></div><div class="gross-inhalt"><div id="gInh" class="vi"></div><button class="nav l" data-g="l">${ikon('zurueck')}</button><button class="nav r" data-g="r">${ikon('vor')}</button></div></div>`);
+  document.body.append(hg); let nr = 0;
+  const zeige = async () => {
+    const e = dateien[k]; $('.t', hg).textContent = e.name; $('.z', hg).textContent = `${k + 1} / ${dateien.length}`;
+    f.auswahl = new Set([e.pfad]); f.fokus = e.pfad; f.anker = e.pfad; aktualisiereAuswahl(i); sichtbarMachen(i, e.pfad);
+    const n = ++nr; const inh = $('#gInh', hg); inh.innerHTML = ''; await fuelleInhalt(e, inh, () => n === nr);
+  };
+  const zu = () => { hg.remove(); removeEventListener('keydown', taste, true); zeigeVorschau(); };
+  const taste = ev => {
+    if (ev.target.matches?.('input,textarea')) return;
+    if (ev.key === 'Escape' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); zu(); }
+    else if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') { ev.preventDefault(); ev.stopPropagation(); k = (k + 1) % dateien.length; zeige(); }
+    else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') { ev.preventDefault(); ev.stopPropagation(); k = (k - 1 + dateien.length) % dateien.length; zeige(); }
+    else if (ev.key === 'F2') { ev.preventDefault(); ev.stopPropagation(); umbenennenHier(); }
+  };
+  const umbenennenHier = async () => {
+    const e = dateien[k]; const neu = await eingabe('Neuer Name', e.name); if (!neu || neu === e.name) return;
+    try { const r = await post('api/umbenennen', { aenderungen: [{ pfad: e.pfad, neu }] }); if (r.fehler.length) return melde(r.fehler[0], 'fehler'); merkeRueck(`„${e.name}“ umbenannt`, { typ: 'umbenennen', paare: r.paare }); const np = r.paare[0].nach; dateien[k] = Object.assign({}, e, { name: basename(np), pfad: np }); await lade(i, true); zeige(); } catch (x) { melde(x.message, 'fehler'); }
+  };
+  hg.addEventListener('click', ev => { const b = ev.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g; if (g === 'zu') zu(); if (g === 'l') { k = (k - 1 + dateien.length) % dateien.length; zeige(); } if (g === 'r') { k = (k + 1) % dateien.length; zeige(); } if (g === 'umb') umbenennenHier(); });
+  addEventListener('keydown', taste, true); zeige();
 }
 const knopf = (ik, text, fn) => { const b = h(`<button>${ikon(ik)} ${esc(text)}</button>`); b.onclick = fn; return b; };
 const geladeneSkripte = {};
@@ -833,7 +950,7 @@ function serienDialog(i, liste) {
   const ordnung = sichtbare(f).map(e => e.pfad);
   liste = liste.slice().sort((a, b) => ordnung.indexOf(a.pfad) - ordnung.indexOf(b.pfad));
   const ein = JSON.parse(localStorage.getItem('ab.serie') || '{}');
-  const st = Object.assign({ muster: liste.length > 1 ? '{datum}_{art}_{text}_{nr}' : '{datum}_{art}_{text}', art: S.meta.dokumentarten[0] || '', text: '', start: 1, stellen: 2, suchen: '', ersetzen: '', regex: false, schreib: 'gleich', leer: false, endung: true, datumQuelle: 'heute' }, ein, { text: '' });
+  const st = Object.assign({ muster: liste.length > 1 ? '{datum}_{art}_{text}_{nr}' : '{datum}_{art}_{text}', art: S.meta.dokumentarten[0] || '', text: '', start: 1, stellen: 2, suchen: '', ersetzen: '', regex: false, schreib: 'gleich', leer: false, endung: true, datumQuelle: 'heute', vorne: 0, hinten: 0, neueEndung: '', namenliste: '' }, ein, { text: '', namenliste: '' });
   const el = h(`<div>
     <div class="feld"><label>Dokumentart (Vorauswahl)</label><div class="chips" id="sArten"></div></div>
     <div class="reihe">
@@ -842,7 +959,7 @@ function serienDialog(i, liste) {
     </div>
     <div class="feld"><label>Muster für den neuen Namen</label><input type="text" id="sMuster" spellcheck="false" style="font-family:Consolas,monospace">
       <div class="chips" style="margin-top:4px">
-        ${[['{name}', 'bisheriger Name'], ['{text}', 'freier Text'], ['{art}', 'Dokumentart'], ['{datum}', 'Datum'], ['{nr}', 'laufende Nr.'], ['{ordner}', 'Ordnername'], ['{jahr}', 'Jahr'], ['{monat}', 'Monat']].map(([t, b]) => `<span class="chip" data-t="${t}" title="${b}"><code>${t}</code> ${b}</span>`).join('')}
+        ${[['{name}', 'bisheriger Name'], ['{text}', 'freier Text'], ['{art}', 'Dokumentart'], ['{datum}', 'Datum'], ['{nr}', 'laufende Nr.'], ['{liste}', 'Name aus Liste'], ['{ordner}', 'Ordnername'], ['{jahr}', 'Jahr'], ['{monat}', 'Monat']].map(([t, b]) => `<span class="chip" data-t="${t}" title="${b}"><code>${t}</code> ${b}</span>`).join('')}
       </div>
       <div class="chips" id="sMusterListe" style="margin-top:6px"></div>
     </div>
@@ -853,6 +970,14 @@ function serienDialog(i, liste) {
       <div class="feld"><label>Suchen</label><input type="text" id="sSuchen"></div>
       <div class="feld"><label>Ersetzen durch</label><input type="text" id="sErsetzen"></div>
     </div>
+    <details class="feld" id="sMehr"><summary style="cursor:pointer;font-size:13px;color:var(--accent)">Weitere Möglichkeiten: Zeichen entfernen, Endung ändern, Namen aus Liste</summary>
+      <div class="reihe" style="margin-top:8px">
+        <div class="feld"><label>Vom bisherigen Namen vorne entfernen</label><input type="number" id="sVorne" min="0" placeholder="Zeichen"></div>
+        <div class="feld"><label>… hinten entfernen</label><input type="number" id="sHinten" min="0" placeholder="Zeichen"></div>
+        <div class="feld"><label>Neue Dateiendung (leer = bleibt)</label><input type="text" id="sEndungNeu" placeholder="z. B. pdf"></div>
+      </div>
+      <div class="feld"><label>Namensliste für <code>{liste}</code> – ein Name pro Zeile, in der Reihenfolge der Dateien (z. B. aus Excel einfügen)</label><textarea id="sListe" rows="4" style="width:100%"></textarea></div>
+    </details>
     <div class="reihe" style="margin-bottom:10px;gap:16px;font-size:13px">
       <label><input type="checkbox" id="sRegex"> Suchen als regulärer Ausdruck</label>
       <label><input type="checkbox" id="sLeer"> Leerzeichen → _</label>
@@ -869,12 +994,14 @@ function serienDialog(i, liste) {
       if (berechne().some(x => x.konflikt)) return melde('Bitte erst die rot markierten Namen klären.', 'fehler');
       if (!ae.length) return zu();
       b.disabled = true; localStorage.setItem('ab.serie', JSON.stringify(Object.assign({}, st, { text: '' })));
-      try { const r = await post('api/umbenennen', { aenderungen: ae }); meldeErgebnis(r, 'umbenannt'); zu(); await lade(i); } catch (e) { melde(e.message, 'fehler'); b.disabled = false; }
+      try { const r = await post('api/umbenennen', { aenderungen: ae }); if (r.paare?.length) merkeRueck(`${r.paare.length} umbenannt`, { typ: 'umbenennen', paare: r.paare }); if (r.fehler.length) meldeErgebnis(r, 'umbenannt'); else melde(`${r.ok} umbenannt.`, '', { text: 'Rückgängig', aktion: rueckgaengig }); zu(); await lade(i); } catch (e) { melde(e.message, 'fehler'); b.disabled = false; }
     } }
   ], 'breit');
   // Felder befüllen
   const bind = (id, k, typ) => { const x = $(id, el); if (typ === 'cb') x.checked = st[k]; else x.value = st[k]; x.addEventListener('input', () => { st[k] = typ === 'cb' ? x.checked : typ === 'n' ? +x.value : x.value; zeichne(); }); x.addEventListener('change', () => { st[k] = typ === 'cb' ? x.checked : typ === 'n' ? +x.value : x.value; zeichne(); }); };
   bind('#sText', 'text'); bind('#sDatumQ', 'datumQuelle'); bind('#sMuster', 'muster'); bind('#sStart', 'start', 'n'); bind('#sStellen', 'stellen', 'n'); bind('#sSchreib', 'schreib');
+  bind('#sVorne', 'vorne', 'n'); bind('#sHinten', 'hinten', 'n'); bind('#sEndungNeu', 'neueEndung'); bind('#sListe', 'namenliste');
+  if (st.vorne || st.hinten || st.neueEndung) $('#sMehr', el).open = true;
   bind('#sSuchen', 'suchen'); bind('#sErsetzen', 'ersetzen'); bind('#sRegex', 'regex', 'cb'); bind('#sLeer', 'leer', 'cb'); bind('#sEndung', 'endung', 'cb');
   const arten = $('#sArten', el);
   const zeichneArten = () => {
@@ -893,11 +1020,13 @@ function serienDialog(i, liste) {
 
   function berechne() {
     const neu = liste.map((e, k) => {
-      const x = e.ordner ? '' : endung(e.name); const basis = x ? e.name.slice(0, -(x.length + 1)) : e.name;
+      const x = e.ordner ? '' : endung(e.name); let basis = x ? e.name.slice(0, -(x.length + 1)) : e.name;
+      if (+st.vorne > 0) basis = basis.slice(+st.vorne); if (+st.hinten > 0) basis = basis.slice(0, Math.max(0, basis.length - +st.hinten));
+      const zeilen = st.namenliste.split(/\r?\n/).map(z => z.trim()).filter(Boolean);
       const dq = st.datumQuelle === 'geaendert' ? e.geaendert : st.datumQuelle === 'erstellt' ? e.erstellt : Date.now();
       const dt = new Date(dq);
       let n = (st.muster || '{name}')
-        .replace(/\{name\}/g, basis).replace(/\{text\}/g, st.text.trim()).replace(/\{art\}/g, st.art)
+        .replace(/\{name\}/g, basis).replace(/\{text\}/g, st.text.trim()).replace(/\{liste\}/g, zeilen[k] || '').replace(/\{art\}/g, st.art)
         .replace(/\{datum\}/g, iso(dq)).replace(/\{jahr\}/g, dt.getFullYear()).replace(/\{monat\}/g, String(dt.getMonth() + 1).padStart(2, '0'))
         .replace(/\{ordner\}/g, basename(dirname(e.pfad)) || '').replace(/\{nr\}/g, String((+st.start || 0) + k).padStart(+st.stellen || 1, '0'));
       if (st.suchen) { try { n = st.regex ? n.replace(new RegExp(st.suchen, 'g'), st.ersetzen) : n.split(st.suchen).join(st.ersetzen); } catch (er) {} }
@@ -905,7 +1034,8 @@ function serienDialog(i, liste) {
       if (st.schreib === 'klein') n = n.toLocaleLowerCase('de'); else if (st.schreib === 'gross') n = n.toLocaleUpperCase('de'); else if (st.schreib === 'titel') n = n.replace(/(^|[\s_\-])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('de'));
       if (st.leer) n = n.replace(/\s+/g, '_');
       n = n.replace(/[\\/:*?"<>|]/g, '-').trim() || basis;
-      if (x && st.endung) n += '.' + x;
+      const ne = st.neueEndung.trim().replace(/^\./, '');
+      if (!e.ordner && ne) n += '.' + ne; else if (x && st.endung) n += '.' + x;
       return { pfad: e.pfad, alt: e.name, neu: n };
     });
     const geplant = new Map(); const bleiben = new Set(f.eintraege.filter(e => !liste.includes(e)).map(e => e.name.toLowerCase()));
@@ -931,7 +1061,7 @@ const PALETTE = [['Windows-Gelb', '#F4C542'], ['Gelb', '#FDD835'], ['Bernstein',
 const STANDARD_VORLAGEN = [{ name: 'Personal', farbe: '#1E88E5', symbol: '👥' }, { name: 'Verträge', farbe: '#5E35B1', symbol: '📄' }, { name: 'Kunden', farbe: '#00897B', symbol: '👤' }, { name: 'Angebote', farbe: '#FB8C00', symbol: '🏷️' }, { name: 'Rechnungen', farbe: '#43A047', symbol: '🧮' }, { name: 'Schulungen', farbe: '#FDD835', symbol: '🎓' }, { name: 'Sicherheit', farbe: '#E53935', symbol: '🛡️' }, { name: 'Wichtig', farbe: '#D81B60', symbol: '⭐' }, { name: 'Erledigt', farbe: '#757575', symbol: '✔' }, { name: 'Archiv', farbe: '#6D4C41', symbol: '📚' }];
 const SYMBOLE = ['', '⭐', '❗', '✔', '❌', '🔒', '📌', '📁', '📄', '📊', '📷', '🎵', '🎬', '💶', '🧾', '📦', '🏠', '🚗', '✈️', '🏥', '🎓', '👥', '👤', '📞', '✉️', '🗓️', '⏳', '🔧', '💡', '🛡️', '❤️', '🌱', '🔥', '🏷️', '📚', '🧮', '⚠️', '🗑️'];
 async function setzeFarbe(liste, v) {
-  if (!liste.length) return;
+  if (!liste.length) return; merkeRueck('Einfärben', { typ: 'farbe', vorher: liste.map(e => ({ pfad: e.pfad, farbe: e.farbe })) });
   await post('api/farbe', { pfade: liste.map(e => e.pfad), farbe: v ? v.farbe : null, symbol: v?.symbol || '', notiz: v?.notiz || '' });
   melde(v ? `${liste.length} eingefärbt (${v.name || v.farbe}).` : 'Farbe entfernt.');
   ladeAlle(); ladeOrte();
@@ -1017,18 +1147,18 @@ async function papierkorbDialog() {
 function ueberDialog() {
   dialog('Über', `<div class="ueber"><img class="logo-bild" src="logo-ab.png" alt="Logo Andreas Beyer">
     <p style="font-size:18px;color:var(--text);font-weight:700;margin-bottom:2px">AB-Dateibrowser</p>
-    <p>Explorer für Dateien aller Art · Version ${esc(INFO.version || '0.1 (Entwurf)')}</p>
+    <p>Explorer für Dateien aller Art · Version ${esc(INFO.version || '0.2 (Entwurf)')}</p>
     <p style="margin-top:14px">Entwicklung und Konzept: <b>Andreas Beyer</b></p>
     <p style="font-size:12px;margin-top:14px">© ${new Date().getFullYear()} Andreas Beyer · Alle Rechte vorbehalten.<br>Läuft lokal auf diesem Rechner. Es werden keine Daten ins Internet übertragen.</p></div>`, [{ text: 'Schließen', klasse: 'primaer' }], 'klein');
 }
 function hilfeDialog() {
-  const k = [['Doppelklick / Enter', 'Ordner öffnen, Datei mit Standardprogramm öffnen'], ['F2', 'Umbenennen (bei mehreren: Serienumbenennung)'], ['Entf', 'In den Papierkorb'], ['Umsch+Entf', 'Endgültig löschen'], ['Strg+C / X / V', 'Kopieren / Ausschneiden / Einfügen'], ['Strg+A', 'Alles auswählen'], ['Strg / Umsch + Klick', 'Mehrere auswählen'], ['Ziehen', 'Verschieben (mit Strg: kopieren) – auch in andere Fenster, Ordner, Favoriten'], ['Strg+T / Strg+W', 'Fenster öffnen / schließen'], ['Tab', 'Zum nächsten Fenster wechseln'], ['Alt+← / Alt+→ / Alt+↑', 'Zurück / Vor / Übergeordneter Ordner'], ['Rücktaste', 'Übergeordneter Ordner'], ['F5', 'Aktualisieren'], ['Strg+Umsch+N', 'Neuer Ordner'], ['Strg+P', 'Vorschau ein/aus'], ['Strg+F', 'Filter im aktiven Fenster']];
+  const k = [['Doppelklick / Enter', 'Ordner öffnen, Datei mit Standardprogramm öffnen'], ['F2', 'Umbenennen (bei mehreren: Serienumbenennung)'], ['Entf', 'In den Papierkorb'], ['Umsch+Entf', 'Endgültig löschen'], ['Strg+C / X / V', 'Kopieren / Ausschneiden / Einfügen'], ['Strg+A', 'Alles auswählen'], ['Strg / Umsch + Klick', 'Mehrere auswählen'], ['Ziehen', 'Verschieben (mit Strg: kopieren) – auch in andere Fenster, Ordner, Favoriten'], ['Leertaste', 'Großansicht, mit ← → durch die Dateien blättern'], ['Strg+Z', 'Rückgängig (Umbenennen, Verschieben, Löschen, Einfärben)'], ['Strg+T / Strg+W', 'Fenster öffnen / schließen'], ['Tab', 'Zum nächsten Fenster wechseln'], ['Alt+← / Alt+→ / Alt+↑', 'Zurück / Vor / Übergeordneter Ordner'], ['Rücktaste', 'Übergeordneter Ordner'], ['F5', 'Aktualisieren'], ['Strg+Umsch+N', 'Neuer Ordner'], ['Strg+P', 'Vorschau ein/aus'], ['Strg+F', 'Filter im aktiven Fenster']];
   dialog(`${ikon('hilfe')} Bedienung`, `<table class="hilfe-tab">${k.map(([a, b]) => `<tr><td><kbd>${esc(a)}</kbd></td><td>${esc(b)}</td></tr>`).join('')}</table><p style="font-size:12px;color:var(--muted)">Rechtsklick auf Dateien, Ordner oder freie Fläche zeigt alle Funktionen.</p>`, [{ text: 'Schließen', klasse: 'primaer' }]);
 }
 
 // ---------- Tastatur ----------
 document.addEventListener('keydown', ev => {
-  if ($('.dlg-hg')) return;
+  if ($('.dlg-hg') || $('.gross-hg')) return;
   const t = ev.target; const tippt = t.matches('input,textarea,select');
   const i = S.aktiv, f = aktivesFenster(); if (!f) return;
   const strg = ev.ctrlKey || ev.metaKey;
@@ -1044,6 +1174,8 @@ document.addEventListener('keydown', ev => {
   if (ev.altKey && ev.key === 'ArrowRight') { ev.preventDefault(); return $('[data-a=vor]', paneEl(i)).click(); }
   if ((ev.altKey && ev.key === 'ArrowUp') || ev.key === 'Backspace') { ev.preventDefault(); return $('[data-a=hoch]', paneEl(i)).click(); }
   if (ev.key === 'F2') { ev.preventDefault(); return umbenennenStart(i); }
+  if (ev.key === ' ') { ev.preventDefault(); return grossansicht(i); }
+  if (strg && ev.key.toLowerCase() === 'z') { ev.preventDefault(); return rueckgaengig(); }
   if (ev.key === 'Delete') { ev.preventDefault(); return loeschen(i, ev.shiftKey); }
   if (ev.key === 'Enter') { const g = gewaehlte(f); if (g.length === 1) oeffne(i, g[0]); return; }
   if (strg && ev.shiftKey && ev.key.toLowerCase() === 'n') { ev.preventDefault(); return neuerOrdner(i); }
@@ -1091,7 +1223,7 @@ const thema = localStorage.getItem('ab.theme'); if (thema) document.documentElem
 $('#knTheme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('ab.theme', t); };
 $('#knHilfe').innerHTML = ikon('hilfe'); $('#knHilfe').onclick = hilfeDialog;
 $('#markeKnopf').onclick = ueberDialog; $('#signatur').onclick = ueberDialog;
-$('#vGroesser').innerHTML = ikon('breiter');
+$('#vGroesser').innerHTML = ikon('breiter'); $('#vVoll').innerHTML = ikon('vollbild'); $('#vVoll').onclick = () => grossansicht(S.aktiv);
 $('#vGroesser').onclick = () => { const r = document.documentElement; const w = parseInt(getComputedStyle(r).getPropertyValue('--vorschau')) || 360; r.style.setProperty('--vorschau', (w < 600 ? Math.min(innerWidth * .55, 900) : 360) + 'px'); };
 
 function speichereSitzung() { if (!DEMO) localStorage.setItem('ab.sitzung', JSON.stringify(S.fenster.map(f => f.pfad))); }
@@ -1160,34 +1292,39 @@ const Demo = (() => {
     if (x.art === 'docx') return seite(n.replace(/\.docx$/i, ''), '<p>Sehr geehrte Damen und Herren,</p><p>vielen Dank für Ihre Anfrage. Gerne unterbreiten wir Ihnen folgendes Angebot …</p><p>Mit freundlichen Grüßen</p>');
     return null;
   };
+  const mini = p => { const x = fs.get(p); if (!x || x.art !== 'pdf') return null; const n = basename(p); const r = /Rechnung/.test(n), sc = /^Scan_/.test(n);
+    return `<svg viewBox="0 0 210 297" style="height:92%;background:#fff;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.25)"><rect x="18" y="18" width="70" height="9" fill="#333"/><rect x="150" y="18" width="42" height="6" fill="#bbb"/><rect x="18" y="34" width="174" height="2" fill="#333"/><rect x="18" y="50" width="${r ? 90 : 120}" height="10" fill="#444"/>${[70, 82, 94, 106, 130, 142, 154, 166, 190, 202].map((y, k) => `<rect x="18" y="${y}" width="${[170, 150, 160, 120, 174, 140, 165, 100, 150, 130][k]}" height="5" fill="${sc ? '#c9c9c9' : '#ddd'}"/>`).join('')}${r ? '<rect x="120" y="230" width="72" height="12" fill="#43A047" opacity=".8"/>' : '<path d="M30 250 q20 -20 40 0 t40 0" stroke="#1E3A8A" stroke-width="2" fill="none"/>'}</svg>`; };
   return {
+    mini,
     url: p => { const x = fs.get(p); if (x && x.art === 'bild') return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(bildSvg(x.inhalt)); return 'data:text/plain;charset=utf-8,' + encodeURIComponent(x?.inhalt || ''); },
     vorschau,
     async anfrage(m, url, b) {
       await new Promise(r => setTimeout(r, 40));
       const [pfadteil, qs] = url.split('?'); const q = new URLSearchParams(qs || '');
       const r = m + ' ' + pfadteil;
-      if (r === 'GET api/ich') return { version: '0.1 (Entwurf) · Beispieldaten', windows: true, demo: true };
+      if (r === 'GET api/ich') return { version: '0.2 (Entwurf) · Beispieldaten', windows: true, demo: true };
       if (r === 'GET api/orte') return { schnell: [['Desktop', 'Desktop', 'desktop'], ['Downloads', 'Downloads', 'download'], ['Dokumente', 'Dokumente', 'doku'], ['Bilder', 'Bilder', 'bild'], ['Andreas', '', 'haus']].map(([n, p, i]) => ({ name: n, pfad: p ? U + '\\' + p : U, ikon: i })), laufwerke: [{ name: 'Laufwerk C:', pfad: 'C:\\' }, { name: 'Laufwerk D:', pfad: 'D:\\' }], favoriten: meta.favoriten.length ? meta.favoriten : (meta.favoriten = [{ name: 'Scan-Eingang', pfad: 'D:\\Scans\\Eingang', farbe: '#D81B60', symbol: '⭐' }, { name: 'Rechnungen', pfad: U + '\\Dokumente\\Rechnungen', farbe: '#43A047', symbol: '🧮' }]) };
       if (r === 'GET api/liste') { const p = finde(q.get('pfad')); if (!p || !fs.get(p).ordner) throw new Error('Ordner nicht gefunden: ' + q.get('pfad')); return { pfad: p, eintraege: kinder(p).map(eintrag) }; }
       if (r === 'GET api/info') { const l = unter(q.get('pfad')).filter(k => k !== q.get('pfad')); return { ordner: l.filter(k => fs.get(k).ordner).length, dateien: l.filter(k => !fs.get(k).ordner).length, groesse: l.reduce((s, k) => s + (fs.get(k).groesse || 0), 0) }; }
       if (r === 'GET api/meta') return meta;
+      if (r === 'GET api/suche') { const st = q.get('pfad'), w = lc(q.get('q') || ''); const l = unter(st).filter(k => k !== st && lc(basename(k)).includes(w)).map(k => Object.assign(eintrag(k), { ort: dirname(k).slice(st.length).replace(/^\\/, '') })); return { eintraege: l, unvollstaendig: false }; }
       if (r === 'POST api/meta') { Object.assign(meta, b); return { ok: true }; }
       if (r === 'GET api/papierkorb') return { eintraege: pk.slice().sort((a, c) => c.geloescht - a.geloescht) };
       if (r === 'POST api/ordner-neu' || r === 'POST api/datei-neu') { const z = frei(b.pfad, name(b.name || (r.endsWith('ordner-neu') ? 'Neuer Ordner' : 'Neues Textdokument.txt'))); if (r.endsWith('ordner-neu')) fs.set(z, { ordner: true, geaendert: Date.now(), erstellt: Date.now() }); else d(z, 0, 0, 'txt', ''); return { pfad: z }; }
       if (r === 'POST api/farbe') { for (const p of b.pfade) b.farbe ? farben.set(p, { farbe: b.farbe, symbol: b.symbol, notiz: b.notiz }) : farben.delete(p); meta.favoriten.forEach(f => { if (b.pfade.includes(f.pfad)) { f.farbe = b.farbe; f.symbol = b.symbol; } }); return { ok: true }; }
       if (r === 'POST api/umbenennen') {
         const fehler = []; let ok = 0; const tmp = [];
-        for (const a of b.aenderungen) { try { name(a.neu); const z = join(dirname(a.pfad), a.neu); if (finde(z) && lc(z) !== lc(a.pfad) && !b.aenderungen.some(x => lc(x.pfad) === lc(z))) throw new Error('Existiert bereits: ' + a.neu); const t = a.pfad + '.~tmp'; umziehen(a.pfad, t); tmp.push([t, z]); } catch (e) { fehler.push(e.message); } }
-        for (const [t, z] of tmp) { umziehen(t, z); fs.get(z).geaendert = Date.now(); ok++; }
-        return { ok, fehler };
+        for (const a of b.aenderungen) { try { name(a.neu); const z = join(dirname(a.pfad), a.neu); if (finde(z) && lc(z) !== lc(a.pfad) && !b.aenderungen.some(x => lc(x.pfad) === lc(z))) throw new Error('Existiert bereits: ' + a.neu); const t = a.pfad + '.~tmp'; umziehen(a.pfad, t); tmp.push([t, z, a.pfad]); } catch (e) { fehler.push(e.message); } }
+        const paare = [];
+        for (const [t, z, v] of tmp) { umziehen(t, z); fs.get(z).geaendert = Date.now(); ok++; paare.push({ von: v, nach: z }); }
+        return { ok, paare, fehler };
       }
       if (r === 'POST api/verschieben') {
-        const fehler = []; let ok = 0;
-        for (const v of b.quellen) { if (lc(b.ziel) === lc(v) || lc(b.ziel).startsWith(lc(v) + '\\')) { fehler.push('Ordner kann nicht in sich selbst: ' + basename(v)); continue; } if (!b.kopieren && lc(dirname(v)) === lc(b.ziel)) continue; umziehen(v, frei(b.ziel, basename(v)), b.kopieren); ok++; }
-        return { ok, fehler };
+        const fehler = []; let ok = 0; const paare = [];
+        for (const v of b.quellen) { if (lc(b.ziel) === lc(v) || lc(b.ziel).startsWith(lc(v) + '\\')) { fehler.push('Ordner kann nicht in sich selbst: ' + basename(v)); continue; } if (!b.kopieren && lc(dirname(v)) === lc(b.ziel)) continue; const z = frei(b.ziel, basename(v)); umziehen(v, z, b.kopieren); ok++; paare.push({ von: v, nach: z }); }
+        return { ok, paare, fehler };
       }
-      if (r === 'POST api/loeschen') { for (const p of b.pfade) { const id = Math.random().toString(36).slice(2); if (!b.endgueltig) pk.push({ id, name: basename(p), herkunft: p, ordner: fs.get(p).ordner, groesse: fs.get(p).groesse, geloescht: Date.now(), farbe: farben.get(p), daten: unter(p).map(k => [k, fs.get(k), farben.get(k)]) }); unter(p).forEach(k => { fs.delete(k); farben.delete(k); }); } return { ok: b.pfade.length, fehler: [] }; }
+      if (r === 'POST api/loeschen') { const ids = []; for (const p of b.pfade) { const id = Math.random().toString(36).slice(2); ids.push(id); if (!b.endgueltig) pk.push({ id, name: basename(p), herkunft: p, ordner: fs.get(p).ordner, groesse: fs.get(p).groesse, geloescht: Date.now(), farbe: farben.get(p), daten: unter(p).map(k => [k, fs.get(k), farben.get(k)]) }); unter(p).forEach(k => { fs.delete(k); farben.delete(k); }); } return { ok: b.pfade.length, ids, fehler: [] }; }
       if (r === 'POST api/papierkorb/wiederherstellen') { for (const id of b.ids) { const e = pk.find(x => x.id === id); if (!e) continue; const z = frei(dirname(e.herkunft), e.name); for (const [k, v, fa] of e.daten) { const n = z + k.slice(e.herkunft.length); fs.set(n, v); if (fa) farben.set(n, fa); } pk.splice(pk.indexOf(e), 1); } return { ok: true }; }
       if (r === 'POST api/papierkorb/endgueltig') { b.ids.forEach(id => { const k = pk.findIndex(x => x.id === id); if (k >= 0) pk.splice(k, 1); }); return { ok: true }; }
       if (r === 'POST api/oeffnen') return { ok: true };

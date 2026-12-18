@@ -1,4 +1,4 @@
-AB-Dateibrowser – Entwurf 0.1
+AB-Dateibrowser – Entwurf 0.2
 Entwickler: Andreas Beyer
 
 STARTEN
@@ -15,6 +15,9 @@ WAS DER ENTWURF KANN
 - Umbenennen (F2), Serienumbenennung mit Muster, Dokumentart, freiem Namen, Datum, Nummer, Suchen/Ersetzen
 - Ordner und Dateien einfärben, mit Symbol und Beschreibung, 10 Vorlagen
 - Löschen in einen eigenen Papierkorb mit Wiederherstellen (daten\papierkorb)
+- Leertaste: Großansicht, mit Pfeiltasten blättern; PDF-Miniaturen in der Kachelansicht
+- Strg+Z: Rückgängig für Umbenennen, Verschieben, Löschen, Einfärben
+- Suche in allen Unterordnern, Filter nach Dateityp, Namensliste für Serienumbenennung
 - Sortieren nach Name, Datum, Typ, Größe; Liste oder Kacheln; Favoriten; Hell/Dunkel
 
 HINWEIS

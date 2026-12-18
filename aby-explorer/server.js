@@ -15,7 +15,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 
-const VERSION = '0.1 (Entwurf)';
+const VERSION = '0.2 (Entwurf)';
 const PORT = parseInt(process.env.AB_PORT || '8091', 10);
 const WIN = process.platform === 'win32';
 const PROGRAMM = path.join(__dirname, 'programm');
@@ -131,6 +131,26 @@ async function ordnerInfo(p) {
   return { dateien, ordner, groesse, unvollstaendig: n > 20000 || Date.now() > ende };
 }
 
+async function suche(start, begriff, versteckte) {
+  const q = String(begriff || '').toLowerCase().trim(); const treffer = []; const ende = Date.now() + 5000; let n = 0;
+  if (q.length < 2) return { eintraege: [], unvollstaendig: false };
+  const warteschlange = [start];
+  while (warteschlange.length && treffer.length < 500 && Date.now() < ende) {
+    const d = warteschlange.shift(); let ein;
+    try { ein = await fsp.readdir(d, { withFileTypes: true }); } catch (e) { continue; }
+    for (const x of ein) {
+      if (++n > 200000) break;
+      if (!versteckte && (x.name.startsWith('.') || /^(desktop\.ini|thumbs\.db|\$recycle\.bin|system volume information|node_modules)$/i.test(x.name))) continue;
+      const p = path.join(d, x.name);
+      if (x.isDirectory()) warteschlange.push(p);
+      if (x.name.toLowerCase().includes(q)) {
+        try { const st = await fsp.stat(p); const e = { name: x.name, pfad: p, ordner: st.isDirectory(), groesse: st.isDirectory() ? null : st.size, geaendert: st.mtimeMs, erstellt: st.birthtimeMs || st.ctimeMs, ort: path.relative(start, d) }; const f = meta.farben[schluessel(p)]; if (f) e.farbe = f; treffer.push(e); } catch (e) {}
+      }
+    }
+  }
+  return { eintraege: treffer, unvollstaendig: warteschlange.length > 0 || treffer.length >= 500 };
+}
+
 // ---------- Papierkorb (eigener, mit Wiederherstellen) ----------
 async function inPapierkorb(p) {
   const id = Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
@@ -140,6 +160,7 @@ async function inPapierkorb(p) {
   papierkorb.push({ id, name: path.basename(p), herkunft: p, ordner: st.isDirectory(), groesse: st.isDirectory() ? null : st.size, geloescht: Date.now() });
   const f = meta.farben[schluessel(p)]; if (f) { papierkorb[papierkorb.length - 1].farbe = f; delete meta.farben[schluessel(p)]; speichereMeta(); }
   await speicherePK();
+  return id;
 }
 async function ausPapierkorb(id) {
   const e = papierkorb.find(x => x.id === id); if (!e) throw new Fehler(404, 'Nicht im Papierkorb.');
@@ -160,6 +181,7 @@ const api = {
   'GET /api/ich': async () => ({ version: VERSION, windows: WIN, trenner: path.sep, home: os.homedir(), demo: false }),
   'GET /api/orte': async () => Object.assign(await laufwerke(), { favoriten: meta.favoriten }),
   'GET /api/liste': async q => { const p = pruefePfad(q.get('pfad')); return { pfad: p, eltern: path.dirname(p) === p ? null : path.dirname(p), eintraege: await liste(p, q.get('versteckte') === '1') }; },
+  'GET /api/suche': async q => suche(pruefePfad(q.get('pfad')), q.get('q'), q.get('versteckte') === '1'),
   'GET /api/info': async q => ordnerInfo(pruefePfad(q.get('pfad'))),
   'GET /api/meta': async () => ({ vorlagen: meta.vorlagen, dokumentarten: meta.dokumentarten, muster: meta.muster }),
   'POST /api/meta': async b => {
@@ -188,13 +210,13 @@ const api = {
     }
     for (const a of liste) {
       if (a.skip) continue;
-      try { await fsp.rename(a.tmp, a.nach); metaUmziehen(a.von, a.nach); ok.push(a.nach); }
+      try { await fsp.rename(a.tmp, a.nach); metaUmziehen(a.von, a.nach); ok.push({ von: a.von, nach: a.nach }); }
       catch (e) { fehler.push(fehlerText(e, a.name)); try { await fsp.rename(a.tmp, a.von); } catch (x) {} }
     }
-    return { ok: ok.length, fehler };
+    return { ok: ok.length, paare: ok, fehler };
   },
   'POST /api/verschieben': async b => {
-    const ziel = pruefePfad(b.ziel); const fehler = []; let ok = 0;
+    const ziel = pruefePfad(b.ziel); const fehler = []; let ok = 0; const paare = [];
     for (const q of b.quellen || []) {
       try {
         const von = pruefePfad(q);
@@ -203,20 +225,20 @@ const api = {
         const nach = await freierName(ziel, path.basename(von));
         if (b.kopieren) await fsp.cp(von, nach, { recursive: true, errorOnExist: true, force: false, preserveTimestamps: true });
         else { await verschiebeRoh(von, nach); metaUmziehen(von, nach); }
-        ok++;
+        ok++; paare.push({ von, nach });
       } catch (e) { fehler.push(e instanceof Fehler ? e.message : fehlerText(e, path.basename(q))); }
     }
-    return { ok, fehler };
+    return { ok, paare, fehler };
   },
   'POST /api/ordner-neu': async b => { const o = pruefePfad(b.pfad); const z = await freierName(o, pruefeName(b.name || 'Neuer Ordner')); await fsp.mkdir(z); return { pfad: z }; },
   'POST /api/datei-neu': async b => { const o = pruefePfad(b.pfad); const z = await freierName(o, pruefeName(b.name || 'Neues Textdokument.txt')); await fsp.writeFile(z, ''); return { pfad: z }; },
   'POST /api/loeschen': async b => {
-    const fehler = []; let ok = 0;
+    const fehler = []; let ok = 0; const ids = [];
     for (const q of b.pfade || []) {
-      try { const p = pruefePfad(q); if (b.endgueltig) await fsp.rm(p, { recursive: true }); else await inPapierkorb(p); ok++; }
+      try { const p = pruefePfad(q); if (b.endgueltig) await fsp.rm(p, { recursive: true }); else ids.push(await inPapierkorb(p)); ok++; }
       catch (e) { fehler.push(e instanceof Fehler ? e.message : fehlerText(e, path.basename(q))); }
     }
-    return { ok, fehler };
+    return { ok, ids, fehler };
   },
   'POST /api/farbe': async b => {
     for (const q of b.pfade || []) {
