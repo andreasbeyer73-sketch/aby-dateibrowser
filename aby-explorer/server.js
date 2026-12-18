@@ -13,9 +13,9 @@ const fsp = fs.promises;
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 
-const VERSION = '0.2 (Entwurf)';
+const VERSION = '0.3 (Entwurf)';
 const PORT = parseInt(process.env.AB_PORT || '8091', 10);
 const WIN = process.platform === 'win32';
 const PROGRAMM = path.join(__dirname, 'programm');
@@ -40,7 +40,44 @@ const STANDARD_VORLAGEN = [
   { name: 'Erledigt', farbe: '#757575', symbol: '✔' }, { name: 'Archiv', farbe: '#6D4C41', symbol: '📚' }
 ];
 const STANDARD_DOKUMENTARTEN = ['Urlaubsantrag', 'Urlaubstag', 'Krankmeldung', 'Stundenzettel', 'Arbeitsvertrag', 'Rechnung', 'Angebot', 'Lieferschein', 'Schriftverkehr', 'Foto', 'Sonstiges'];
-let meta = Object.assign({ farben: {}, favoriten: [], vorlagen: STANDARD_VORLAGEN, dokumentarten: STANDARD_DOKUMENTARTEN, muster: [] }, leseJson(META_DATEI, {}));
+let meta = Object.assign({ farben: {}, favoriten: [], vorlagen: STANDARD_VORLAGEN, dokumentarten: STANDARD_DOKUMENTARTEN, muster: [], einst: {} }, leseJson(META_DATEI, {}));
+const HELFER = path.join(__dirname, 'helfer', 'ab-helfer.exe');
+const helferDa = () => WIN && fs.existsSync(HELFER);
+meta.einst = Object.assign({ papierkorb: helferDa() ? 'windows' : 'eigen', explorerFarben: true }, meta.einst || {});
+// Vorhandene Vorlagen aus dem Programm „Ordner einfärben“ einmalig übernehmen
+(function vorlagenImport() {
+  if (meta.ordnerFarbeImportiert || !process.env.APPDATA) return;
+  const datei = path.join(process.env.APPDATA, 'OrdnerFarbe', 'vorlagen.txt'); if (!fs.existsSync(datei)) return;
+  try {
+    const aus = codes => String(codes || '').split('-').filter(Boolean).map(h => String.fromCodePoint(parseInt(h, 16))).join('');
+    const l = fs.readFileSync(datei, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(z => z && !z.startsWith('#')).map(z => z.split('\t')).filter(f => f.length >= 7)
+      .map(f => ({ name: f[0], farbe: f[1], symbol: f[2] === 'Keins' ? '' : aus(f[3]), symbolfarbe: f[4].toLowerCase(), fett: f[5] === '1', notiz: f[6] }));
+    const namen = new Set(meta.vorlagen.map(v => v.name.toLowerCase()));
+    meta.vorlagen = meta.vorlagen.concat(l.filter(v => !namen.has(v.name.toLowerCase())));
+    meta.ordnerFarbeImportiert = true; fs.writeFileSync(META_DATEI, JSON.stringify(meta, null, 2));
+    console.log(`${l.length} Vorlagen aus „Ordner einfärben“ übernommen.`);
+  } catch (e) { console.error('Vorlagen-Import:', e.message); }
+})();
+function helfer(args) {
+  return new Promise(ok => {
+    execFile(HELFER, args, { windowsHide: true, encoding: 'utf8', maxBuffer: 4e6, timeout: 120000 }, (err, out, fehl) => {
+      const zeilen = String(out || '').split(/\r?\n/).filter(Boolean).map(z => z.split('\t'));
+      const fehler = zeilen.filter(z => z[0] === 'FEHLER').map(z => `${path.basename(z[1])}: ${z[2] || 'Fehler'}`);
+      const ok_ = zeilen.filter(z => z[0] === 'OK').map(z => z[1]);
+      if (err && !zeilen.length) fehler.push('Hilfsprogramm: ' + (String(fehl || '').trim() || err.message));
+      ok({ ok: ok_, fehler });
+    });
+  });
+}
+const symbolTyp = s => !s ? 'keins' : /^[\uE000-\uF8FF]$/.test(s) ? 'glyph' : /^[\p{L}\p{N}]{1,4}$/u.test(s) ? 'text' : 'emoji';
+const zuCodes = s => [...String(s || '')].map(c => c.codePointAt(0).toString(16).toUpperCase()).join('-');
+async function iconAusIni(ordner) {
+  try {
+    const roh = await fsp.readFile(path.join(ordner, 'desktop.ini'));
+    const txt = roh[0] === 0xFF && roh[1] === 0xFE ? roh.toString('utf16le') : roh.toString('utf8');
+    const m = /^\s*IconResource\s*=\s*(\.ordnerfarbe_[^,\r\n]+\.ico)/im.exec(txt); return m ? path.join(ordner, m[1].trim()) : null;
+  } catch (e) { return null; }
+}
 const speichereMeta = () => schreibeJson(META_DATEI, meta);
 let papierkorb = leseJson(PK_INDEX, []);
 const speicherePK = () => schreibeJson(PK_INDEX, papierkorb);
@@ -112,6 +149,7 @@ async function liste(ordner, versteckte) {
       const st = await fsp.stat(p);
       const e = { name: d.name, pfad: p, ordner: st.isDirectory(), groesse: st.isDirectory() ? null : st.size, geaendert: st.mtimeMs, erstellt: st.birthtimeMs || st.ctimeMs };
       const f = meta.farben[schluessel(p)]; if (f) e.farbe = f;
+      else if (e.ordner) { const ico = await iconAusIni(p); if (ico) e.ico = ico; }
       aus.push(e);
     } catch (e) { /* nicht lesbar: auslassen */ }
   }));
@@ -151,6 +189,30 @@ async function suche(start, begriff, versteckte) {
   return { eintraege: treffer, unvollstaendig: warteschlange.length > 0 || treffer.length >= 500 };
 }
 
+// ---------- Doppelte Dateien (gleiche Größe → gleicher Inhalt per SHA-1) ----------
+async function duplikate(start, minGroesse) {
+  const nachGroesse = new Map(); const ende = Date.now() + 20000; let n = 0; const stapel = [start];
+  while (stapel.length && Date.now() < ende && n < 300000) {
+    const d = stapel.pop(); let ein; try { ein = await fsp.readdir(d, { withFileTypes: true }); } catch (e) { continue; }
+    for (const x of ein) {
+      n++; if (x.name.startsWith('.') || /^(desktop\.ini|thumbs\.db|\$recycle\.bin|system volume information|node_modules)$/i.test(x.name)) continue;
+      const p = path.join(d, x.name);
+      if (x.isDirectory()) { if (schluessel(p) !== schluessel(DATEN)) stapel.push(p); continue; }
+      if (!x.isFile()) continue;
+      try { const st = await fsp.stat(p); if (st.size < minGroesse) continue; const l = nachGroesse.get(st.size) || []; l.push({ name: x.name, pfad: p, groesse: st.size, geaendert: st.mtimeMs, ort: path.relative(start, d) }); nachGroesse.set(st.size, l); } catch (e) {}
+    }
+  }
+  const hash = p => new Promise(ok => { const h = crypto.createHash('sha1'); fs.createReadStream(p).on('data', c => h.update(c)).on('end', () => ok(h.digest('hex'))).on('error', () => ok(null)); });
+  const gruppen = [];
+  for (const [g, l] of [...nachGroesse].filter(([, l]) => l.length > 1).sort((a, b) => b[0] - a[0])) {
+    if (Date.now() > ende + 40000) break;
+    const nachHash = new Map();
+    for (const e of l) { const h = await hash(e.pfad); if (!h) continue; const x = nachHash.get(h) || []; x.push(e); nachHash.set(h, x); }
+    for (const x of nachHash.values()) if (x.length > 1) gruppen.push({ groesse: g, dateien: x.sort((a, b) => a.geaendert - b.geaendert) });
+  }
+  return { gruppen, gesucht: n, unvollstaendig: stapel.length > 0 };
+}
+
 // ---------- Papierkorb (eigener, mit Wiederherstellen) ----------
 async function inPapierkorb(p) {
   const id = Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
@@ -162,10 +224,17 @@ async function inPapierkorb(p) {
   await speicherePK();
   return id;
 }
+async function sicherungAnlegen(p) {          // Kopie der alten Fassung in den eigenen Papierkorb (für Rückgängig)
+  const id = Date.now().toString(36) + crypto.randomBytes(3).toString('hex'); const st = await fsp.stat(p);
+  await fsp.copyFile(p, path.join(PK_ORDNER, id));
+  papierkorb.push({ id, name: path.basename(p), herkunft: p, ordner: false, groesse: st.size, geloescht: Date.now(), ersetzt: true }); await speicherePK();
+  return id;
+}
 async function ausPapierkorb(id) {
   const e = papierkorb.find(x => x.id === id); if (!e) throw new Fehler(404, 'Nicht im Papierkorb.');
   await fsp.mkdir(path.dirname(e.herkunft), { recursive: true });
-  const ziel = await freierName(path.dirname(e.herkunft), e.name);
+  const ziel = e.ersetzt ? e.herkunft : await freierName(path.dirname(e.herkunft), e.name);
+  if (e.ersetzt) await fsp.rm(ziel, { force: true });
   await verschiebeRoh(path.join(PK_ORDNER, id), ziel);
   if (e.farbe) { meta.farben[schluessel(ziel)] = e.farbe; speichereMeta(); }
   papierkorb = papierkorb.filter(x => x.id !== id); await speicherePK();
@@ -234,6 +303,13 @@ const api = {
   'POST /api/datei-neu': async b => { const o = pruefePfad(b.pfad); const z = await freierName(o, pruefeName(b.name || 'Neues Textdokument.txt')); await fsp.writeFile(z, ''); return { pfad: z }; },
   'POST /api/loeschen': async b => {
     const fehler = []; let ok = 0; const ids = [];
+    if (!b.endgueltig && meta.einst.papierkorb === 'windows' && helferDa()) {
+      const pfade = []; for (const q of b.pfade || []) { try { pfade.push(pruefePfad(q)); } catch (e) { fehler.push(e.message); } }
+      const r = await helfer(['papierkorb', ...pfade]);
+      for (const p of r.ok) { const k = schluessel(p); if (meta.farben[k]) { delete meta.farben[k]; } }
+      if (r.ok.length) speichereMeta();
+      return { ok: r.ok.length, ids: [], windows: true, fehler: fehler.concat(r.fehler) };
+    }
     for (const q of b.pfade || []) {
       try { const p = pruefePfad(q); if (b.endgueltig) await fsp.rm(p, { recursive: true }); else ids.push(await inPapierkorb(p)); ok++; }
       catch (e) { fehler.push(e instanceof Fehler ? e.message : fehlerText(e, path.basename(q))); }
@@ -247,9 +323,28 @@ const api = {
       else meta.farben[k] = { farbe: String(b.farbe).slice(0, 9), symbol: String(b.symbol || '').slice(0, 8), notiz: String(b.notiz || '').slice(0, 300) };
     }
     await speichereMeta();
-    // Hinweis: Das Einfärben im Windows-Explorer (desktop.ini + .ico) folgt in der nächsten Stufe über ein kleines Hilfsprogramm.
+    // Auch im Windows-Explorer einfärben (desktop.ini + .ico), nur für Ordner
+    if (helferDa() && meta.einst.explorerFarben && b.explorer !== false) {
+      const ordner = []; for (const q of b.pfade || []) { try { if ((await fsp.stat(q)).isDirectory()) ordner.push(path.resolve(q)); } catch (e) {} }
+      if (ordner.length) {
+        const r = b.farbe ? await helfer(['farbe', String(b.farbe), symbolTyp(b.symbol), zuCodes(b.symbol), b.fett === false ? '0' : '1', b.symbolfarbe || 'auto', String(b.notiz || ''), '--', ...ordner])
+          : await helfer(['zuruecksetzen', ...ordner]);
+        return { ok: true, explorer: r.ok.length, fehler: r.fehler };
+      }
+    }
+    return { ok: true, fehler: [] };
+  },
+  'GET /api/einst': async () => Object.assign({ helfer: helferDa(), windows: WIN }, meta.einst),
+  'POST /api/einst': async b => { if (['windows', 'eigen'].includes(b.papierkorb)) meta.einst.papierkorb = b.papierkorb; if (typeof b.explorerFarben === 'boolean') meta.einst.explorerFarben = b.explorerFarben; await speichereMeta(); return meta.einst; },
+  'POST /api/leer-entfernen': async b => {   // nach Rückgängig: angelegte, jetzt leere Ordner wieder entfernen
+    for (const x of b.paare || []) {
+      let d = pruefePfad(x.ordner); const bis = pruefePfad(x.bis);
+      while (schluessel(d) !== schluessel(bis) && schluessel(d).startsWith(schluessel(bis) + path.sep)) { try { await fsp.rmdir(d); } catch (e) { break; } d = path.dirname(d); }
+    }
     return { ok: true };
   },
+  'POST /api/ordner-sicher': async b => { const z = pruefePfad(b.pfad); await fsp.mkdir(z, { recursive: true }); return { pfad: z }; },
+  'GET /api/duplikate': async q => duplikate(pruefePfad(q.get('pfad')), +(q.get('min') || 1)),
   'GET /api/papierkorb': async () => ({ eintraege: papierkorb.slice().sort((a, b) => b.geloescht - a.geloescht) }),
   'POST /api/papierkorb/wiederherstellen': async b => { const r = []; for (const id of b.ids || []) r.push(await ausPapierkorb(id)); return { pfade: r }; },
   'POST /api/papierkorb/endgueltig': async b => { for (const id of b.ids || []) await endgueltig(id); return { ok: true }; },
@@ -308,6 +403,16 @@ const server = http.createServer(async (req, res) => {
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) throw new Fehler(403, 'Nur lokal erreichbar.');
     const url = new URL(req.url, 'http://127.0.0.1');
     if (url.pathname === '/api/datei') return await sendeDatei(req, res, pruefePfad(url.searchParams.get('pfad')));
+    if (url.pathname === '/api/schreiben' && req.method === 'POST') {
+      if (req.headers['x-ab'] !== '1') throw new Fehler(403, 'Ungültige Anfrage.');
+      const ordner = pruefePfad(url.searchParams.get('ordner')); const name = pruefeName(url.searchParams.get('name'));
+      let ziel = path.join(ordner, name); let altId = null;
+      if (await existiert(ziel)) { if (url.searchParams.get('ersetzen') === '1') altId = await sicherungAnlegen(ziel); else ziel = await freierName(ordner, name); }
+      const teile = []; let laenge = 0;
+      await new Promise((ok, nein) => { req.on('data', c => { laenge += c.length; if (laenge > 500e6) { nein(new Fehler(413, 'Datei zu groß.')); req.destroy(); } else teile.push(c); }); req.on('end', ok); req.on('error', nein); });
+      await fsp.writeFile(ziel, Buffer.concat(teile));
+      return sende(res, 200, { pfad: ziel, altId });
+    }
     if (url.pathname.startsWith('/api/')) {
       if (req.method !== 'GET' && req.headers['x-ab'] !== '1') throw new Fehler(403, 'Ungültige Anfrage.');
       const f = api[`${req.method} ${url.pathname}`]; if (!f) throw new Fehler(404, 'Unbekannte Funktion.');

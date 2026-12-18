@@ -229,6 +229,39 @@ table.vs td.neu{color:var(--ok)}
 .tiefknopf.an{background:var(--accent-weak);border-color:var(--accent);color:var(--accent)}
 .zeile .ort{color:var(--muted);font-size:11px;margin-left:6px}
 
+/* Tabs */
+.tabs{display:flex;align-items:flex-end;gap:2px;padding:5px 6px 0;background:var(--panel2);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
+.tab{display:flex;align-items:center;gap:6px;max-width:190px;min-width:70px;padding:5px 6px 5px 10px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;font-size:12.5px;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
+.tab span{overflow:hidden;text-overflow:ellipsis;flex:1}
+.tab:hover{background:var(--hover);color:var(--text)}
+.tab.an{background:var(--panel);border-color:var(--line);color:var(--text);font-weight:600;margin-bottom:-1px;padding-bottom:6px}
+.tab.drop{outline:2px dashed var(--accent)}
+.tab button{padding:0 2px;border:0;background:transparent;line-height:1;color:var(--muted)}
+.tab button svg{width:13px;height:13px}
+.tabs .neu{border:0;background:transparent;padding:4px 6px;color:var(--muted)}
+.zeile img.ico,.kachel img.ico{object-fit:contain}
+.dup-gruppe{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}
+.dup-gruppe .gk{background:var(--panel2);padding:6px 10px;font-size:12px;color:var(--muted);display:flex;gap:8px}
+.dup-zeile{display:grid;grid-template-columns:22px 20px minmax(0,1fr) 130px;gap:8px;align-items:center;padding:4px 10px;font-size:13px;border-top:1px solid var(--line)}
+.dup-zeile a{color:var(--text);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dup-zeile a:hover{color:var(--accent)}
+.dup-zeile small{color:var(--muted)}
+.seiten{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.seitekarte{border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--panel2)}
+.seitekarte.weg{opacity:.35}
+.seitekarte .bildr{height:150px;display:grid;place-items:center;width:100%}
+.seitekarte canvas{max-width:100%;max-height:150px;box-shadow:0 1px 4px rgba(0,0,0,.25);background:#fff;transition:transform .15s}
+.seitekarte .kn{display:flex;gap:4px}
+.seitekarte .kn button{padding:3px 7px;font-size:12px}
+.reihenliste{display:flex;flex-direction:column;gap:4px;max-height:300px;overflow:auto}
+.reihenliste div{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.reihenliste div span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reihenliste button{padding:2px 7px}
+.schalterzeile{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.schalterzeile:last-child{border:0}
+.schalterzeile div{flex:1}
+.schalterzeile small{display:block;color:var(--muted)}
+
 /* Meldungen */
 #meldungen{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:300;align-items:center}
 .meldung{background:#1d2433;color:#fff;padding:9px 14px;border-radius:10px;box-shadow:var(--shadow-lg);font-size:13px;max-width:560px;display:flex;gap:10px;align-items:center}
@@ -246,9 +279,10 @@ table.vs td.neu{color:var(--ok)}
   <span class="demo-hinweis" id="demoHinweis" hidden>Vorschau mit Beispieldaten – Änderungen wirken nur hier</span>
   <div class="mitte"></div>
   <div class="rechts">
-    <button id="knNeuesFenster" title="Weiteres Fenster nebeneinander öffnen (Strg+T)"></button>
+    <button id="knNeuesFenster" title="Weiteres Fenster nebeneinander öffnen"></button>
     <button id="knVorschau" class="an" title="Vorschau ein-/ausblenden (Strg+P)"></button>
     <button id="knPapierkorb" title="Papierkorb"></button>
+    <button id="knEinst" class="flach" title="Einstellungen"></button>
     <button id="knTheme" class="flach" title="Hell/Dunkel"></button>
     <button id="knHilfe" class="flach" title="Tastenkürzel und Hilfe (F1)"></button>
   </div>
@@ -300,6 +334,9 @@ const P = {
   bild: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>', platte: '<rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 17h.01M10 17h.01M4 13l3-9h10l3 9"/>',
   datei: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>', sort: '<path d="M3 6h18M6 12h12M10 18h4"/>',
   breiter: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  zahnrad: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  dup: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h11"/><path d="M12 13h5M14.5 10.5v5"/>', pdf: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6M12 12v6"/>',
+  drehen: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>', kalender: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>', tab: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M9 5v4"/>',
   suche: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/>', zurueckDreh: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', vollbild: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
   pfeilR: '<path d="M5 12h14M13 6l6 6-6 6"/>', zurueckholen: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>'
 };
@@ -315,9 +352,9 @@ function ordnerSvg(farbe = '#F4C542', symbol = '', groesse = 64) {
   const id = 'og' + (++svgZaehler);
   const rueck = misch(farbe, '#000000', .28), oben = misch(farbe, '#ffffff', .18), licht = misch(farbe, '#ffffff', .55);
   const symFarbe = hell(farbe) > .66 ? 'rgba(33,33,33,.92)' : '#fff';
-  const istText = symbol && /^[\p{L}\p{N}]{1,4}$/u.test(symbol);
+  const istText = symbol && /^[\p{L}\p{N}]{1,4}$/u.test(symbol); const istGlyph = symbol && /^[\uE000-\uF8FF]$/.test(symbol);
   const fs = istText ? (symbol.length <= 2 ? 86 : symbol.length === 3 ? 66 : 52) : 84;
-  const sym = symbol && groesse >= 24 ? `<text x="128" y="148" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="${istText ? 800 : 400}" fill="${symFarbe}" font-family="Segoe UI Emoji,Segoe UI Symbol,Segoe UI,Apple Color Emoji,Noto Color Emoji,sans-serif" ${hell(farbe) <= .66 && groesse >= 48 ? 'style="filter:drop-shadow(0 2px 0 rgba(0,0,0,.27))"' : ''}>${esc(symbol)}</text>` : '';
+  const sym = symbol && groesse >= 24 ? `<text x="128" y="148" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="${istText ? 800 : 400}" fill="${symFarbe}" font-family="${istGlyph ? 'Segoe Fluent Icons,Segoe MDL2 Assets,Segoe UI Symbol' : 'Segoe UI Emoji,Segoe UI Symbol,Segoe UI,Apple Color Emoji,Noto Color Emoji,sans-serif'}" ${hell(farbe) <= .66 && groesse >= 48 ? 'style="filter:drop-shadow(0 2px 0 rgba(0,0,0,.27))"' : ''}>${esc(symbol)}</text>` : '';
   return `<svg viewBox="0 0 256 256" width="${groesse}" height="${groesse}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${oben}"/><stop offset="1" stop-color="${farbe}"/></linearGradient></defs>
 <rect x="16" y="50" width="224" height="164" rx="14" fill="${rueck}"/><rect x="16" y="34" width="96" height="40" rx="12" fill="${rueck}"/>
 <rect x="16" y="76" width="224" height="138" rx="14" fill="url(#${id})"/>${groesse >= 32 ? `<line x1="30" y1="78.5" x2="226" y2="78.5" stroke="${licht}" stroke-opacity=".59" stroke-width="3"/>` : ''}${sym}</svg>`;
@@ -389,13 +426,47 @@ function meldeErgebnis(r, text) {
 // =====================================================================
 const S = {
   fenster: [], aktiv: 0, ablage: null, meta: { vorlagen: [], dokumentarten: [], muster: [] }, orte: { schnell: [], laufwerke: [], favoriten: [] },
-  versteckte: localStorage.getItem('ab.versteckte') === '1'
+  versteckte: localStorage.getItem('ab.versteckte') === '1', einst: { helfer: false, papierkorb: 'eigen', explorerFarben: true }
 };
 let fensterZaehler = 0;
 function neuesFenster(pfad) {
   const f = { id: ++fensterZaehler, pfad, verlauf: [], vi: -1, eintraege: [], auswahl: new Set(), anker: null, fokus: null,
     sort: JSON.parse(localStorage.getItem('ab.sort') || '{"feld":"name","ab":false}'), ansicht: localStorage.getItem('ab.ansicht') || 'liste', filter: '', typ: '', tief: false, suchErg: null, kachel: +(localStorage.getItem('ab.kachel') || 120), lade: true, fehler: '' };
+  f.tabs = [{ pfad, verlauf: [pfad], vi: 0 }]; f.tabI = 0;
   S.fenster.push(f); return f;
+}
+// ---------- Tabs ----------
+function tabSichern(f) { f.tabs[f.tabI] = { pfad: f.pfad, verlauf: f.verlauf, vi: f.vi }; }
+function tabWechsel(i, k) {
+  const f = S.fenster[i]; if (k === f.tabI || !f.tabs[k]) return; tabSichern(f);
+  f.tabI = k; const t = f.tabs[k]; f.pfad = t.pfad; f.verlauf = t.verlauf; f.vi = t.vi; f.eintraege = []; f.filter = ''; f.suchErg = null; f.auswahl.clear();
+  const fi = $('.filter', paneEl(i)); if (fi) fi.value = ''; setzeAktiv(i); lade(i);
+}
+function tabNeu(i, pfad) {
+  const f = S.fenster[i]; tabSichern(f); pfad = pfad || f.pfad;
+  f.tabs.splice(f.tabI + 1, 0, { pfad, verlauf: [pfad], vi: 0 }); const k = f.tabI + 1; f.tabI = k;
+  const t = f.tabs[k]; f.pfad = t.pfad; f.verlauf = t.verlauf; f.vi = 0; f.eintraege = []; f.filter = ''; f.suchErg = null; f.auswahl.clear();
+  setzeAktiv(i); lade(i);
+}
+function tabSchliessen(i, k) {
+  const f = S.fenster[i]; if (k == null) k = f.tabI;
+  if (f.tabs.length < 2) { if (S.fenster.length > 1) schliesseFenster(i); return; }
+  tabSichern(f); f.tabs.splice(k, 1);
+  const neu = k < f.tabI ? f.tabI - 1 : Math.min(f.tabI, f.tabs.length - 1);
+  const wechsel = k === f.tabI; f.tabI = neu;
+  if (wechsel) { const t = f.tabs[neu]; f.pfad = t.pfad; f.verlauf = t.verlauf; f.vi = t.vi; f.eintraege = []; f.auswahl.clear(); lade(i); } else zeichneFenster(i);
+  speichereSitzung();
+}
+function zeichneTabs(i) {
+  const f = S.fenster[i], bar = $('.tabs', paneEl(i)); if (!bar) return; tabSichern(f);
+  bar.innerHTML = '';
+  f.tabs.forEach((t, k) => {
+    const el = h(`<div class="tab ${k === f.tabI ? 'an' : ''}" title="${esc(t.pfad)}"><span>${esc(basename(t.pfad) || t.pfad)}</span>${f.tabs.length > 1 ? `<button title="Tab schließen (Strg+W)">${ikon('x')}</button>` : ''}</div>`);
+    el.onclick = ev => { if (ev.target.closest('button')) { ev.stopPropagation(); return tabSchliessen(i, k); } tabWechsel(i, k); };
+    el.onauxclick = ev => { if (ev.button === 1) tabSchliessen(i, k); };
+    dropZiel(el, () => k === f.tabI ? f.pfad : f.tabs[k].pfad); bar.append(el);
+  });
+  const neu = h(`<button class="neu" title="Neuer Tab (Strg+T)">${ikon('plus')}</button>`); neu.onclick = () => tabNeu(i); bar.append(neu);
 }
 const aktivesFenster = () => S.fenster[S.aktiv];
 
@@ -409,6 +480,7 @@ function layoutFenster() {
   el.innerHTML = '';
   S.fenster.forEach((f, i) => {
     const pane = h(`<div class="pane" data-i="${i}">
+      <div class="tabs"></div>
       <div class="leiste">
         <span class="nr" title="Fenster ${i + 1}">${i + 1}</span>
         <button class="flach" data-a="zurueck" title="Zurück (Alt+←)">${ikon('zurueck')}</button>
@@ -466,6 +538,7 @@ function sichtbare(f) {
 
 function zeichneFenster(i) {
   const f = S.fenster[i], pane = paneEl(i); if (!pane) return;
+  zeichneTabs(i);
   // Adresse
   const adr = $('.adresse', pane); adr.innerHTML = '';
   pfadTeile(f.pfad || '').forEach((t, k, arr) => {
@@ -489,10 +562,10 @@ function zeichneFenster(i) {
     const gew = f.auswahl.has(e.pfad) ? ' gew' : '', fok = f.fokus === e.pfad ? ' fokus' : '', aus = ausgeschn.has(e.pfad) ? ' ausgeschnitten' : '';
     const fa = e.farbe; const punkt = fa && !e.ordner ? `<i class="punkt" style="background:${fa.farbe}"></i>` : '';
     if (f.ansicht === 'kacheln') {
-      const bild = e.ordner ? ordnerSvg(fa?.farbe, fa?.symbol, 96) : istBild(e.name) ? `<img loading="lazy" src="${esc(dateiUrl(e.pfad))}" alt="" draggable="false">` : (endung(e.name) === 'pdf' && !DEMO) ? `<span class="pdfmini" data-pdf="${esc(e.pfad)}" data-t="${e.geaendert}">${dateiSvg(e.name, 96)}</span>` : (DEMO && Demo.mini(e.pfad)) || dateiSvg(e.name, 96);
+      const bild = e.ordner ? (!fa && e.ico ? `<img class="ico" src="${esc(dateiUrl(e.ico))}" alt="" style="width:78%;height:78%;box-shadow:none;background:none" draggable="false">` : ordnerSvg(fa?.farbe, fa?.symbol, 96)) : istBild(e.name) ? `<img loading="lazy" src="${esc(dateiUrl(e.pfad))}" alt="" draggable="false">` : (endung(e.name) === 'pdf' && !DEMO) ? `<span class="pdfmini" data-pdf="${esc(e.pfad)}" data-t="${e.geaendert}">${dateiSvg(e.name, 96)}</span>` : (DEMO && Demo.mini(e.pfad)) || dateiSvg(e.name, 96);
       return `<div class="kachel${gew}${fok}${aus}" draggable="true" data-p="${esc(e.pfad)}" title="${esc(e.name)}${fa?.notiz ? '\n' + esc(fa.notiz) : ''}">${punkt}<div class="bild">${bild}</div><div class="nm">${esc(e.name)}</div></div>`;
     }
-    const ik = e.ordner ? ordnerSvg(fa?.farbe, fa?.symbol, 22) : dateiSvg(e.name, 22);
+    const ik = e.ordner ? (!fa && e.ico ? `<img class="ico" src="${esc(dateiUrl(e.ico))}" width="22" height="22" alt="" draggable="false">` : ordnerSvg(fa?.farbe, fa?.symbol, 22)) : dateiSvg(e.name, 22);
     return `<div class="zeile${gew}${fok}${aus}" draggable="true" data-p="${esc(e.pfad)}" ${fa?.notiz ? `title="${esc(fa.notiz)}"` : ''}>${punkt}<span class="ik">${ik}</span><span class="nm">${esc(e.name)}${e.ort != null && e.ort !== '' ? `<span class="ort">in ${esc(e.ort)}</span>` : ''}</span><span class="kl">${fDatum(e.geaendert)}</span><span class="kl typ">${esc(typName(e))}</span><span class="kl r gr">${fGroesse(e.groesse)}</span></div>`;
   });
   liste.innerHTML = teile.join('') || `<div class="leer">${f.filter || f.typ ? 'Nichts gefunden.' : 'Dieser Ordner ist leer.'}<br><small>${f.filter || f.typ ? '' : 'Dateien aus einem anderen Fenster hierher ziehen.'}</small></div>`;
@@ -570,7 +643,7 @@ async function rueckgaengig() {
   const r = S.rueck.pop(); if (!r) return melde('Nichts zum Rückgängigmachen.');
   try {
     if (r.typ === 'umbenennen') await post('api/umbenennen', { aenderungen: r.paare.map(x => ({ pfad: x.nach, neu: basename(x.von) })) });
-    else if (r.typ === 'verschieben') for (const x of r.paare) await post('api/verschieben', { quellen: [x.nach], ziel: dirname(x.von) });
+    else if (r.typ === 'verschieben') { for (const x of r.paare) await post('api/verschieben', { quellen: [x.nach], ziel: dirname(x.von) }); await post('api/leer-entfernen', { paare: r.paare.map(x => ({ ordner: dirname(x.nach), bis: dirname(x.von) })) }).catch(() => {}); }
     else if (r.typ === 'kopieren') await post('api/loeschen', { pfade: r.paare.map(x => x.nach) });
     else if (r.typ === 'loeschen') await post('api/papierkorb/wiederherstellen', { ids: r.ids });
     else if (r.typ === 'farbe') for (const x of r.vorher) await post('api/farbe', { pfade: [x.pfad], farbe: x.farbe?.farbe || null, symbol: x.farbe?.symbol, notiz: x.farbe?.notiz });
@@ -621,6 +694,8 @@ function verdrahteFenster(pane, f, i) {
     if (!z) { if (!ev.ctrlKey && !ev.shiftKey) { f.auswahl.clear(); f.fokus = null; aktualisiereAuswahl(i); zeigeVorschau(); } return; }
     waehle(i, z.dataset.p, ev.ctrlKey || ev.metaKey, ev.shiftKey);
   });
+  liste.addEventListener('auxclick', ev => { if (ev.button !== 1) return; const z = ev.target.closest('[data-p]'); const e = z && f.eintraege.concat(f.suchErg || []).find(x => x.pfad === z.dataset.p); if (e?.ordner) { ev.preventDefault(); tabNeu(i, e.pfad); } });
+  liste.addEventListener('mousedown', ev => { if (ev.button === 1) ev.preventDefault(); });
   liste.addEventListener('dblclick', ev => { const z = ev.target.closest('[data-p]'); if (z) oeffne(i, f.eintraege.find(e => e.pfad === z.dataset.p)); });
   liste.addEventListener('contextmenu', ev => {
     ev.preventDefault(); setzeAktiv(i);
@@ -722,6 +797,7 @@ async function loeschen(i, endgueltig) {
   try {
     const r = await post('api/loeschen', { pfade: g.map(e => e.pfad), endgueltig: !!endgueltig });
     if (r.fehler.length) meldeErgebnis(r, 'gelöscht');
+    else if (r.windows) melde(`${r.ok} ${r.ok === 1 ? 'Element' : 'Elemente'} in den Windows-Papierkorb gelegt. Wiederherstellen dort über den Windows-Papierkorb.`);
     else melde(`${r.ok} ${r.ok === 1 ? 'Element' : 'Elemente'} ${endgueltig ? 'endgültig gelöscht' : 'in den Papierkorb gelegt'}.`, '', endgueltig ? null : { text: 'Rückgängig', aktion: rueckgaengig });
     if (!endgueltig && r.ids?.length) merkeRueck(`${r.ids.length} gelöscht`, { typ: 'loeschen', ids: r.ids });
     ladeBetroffene(f.pfad); ladeOrte();
@@ -779,10 +855,15 @@ function kontextmenue(x, y, i) {
     { text: 'Sortieren nach', ik: ikon('sort'), unter: [['name', 'Name'], ['geaendert', 'Änderungsdatum'], ['typ', 'Typ'], ['groesse', 'Größe']].map(([k, t]) => ({ text: t + (f.sort.feld === k ? (f.sort.ab ? '  ▼' : '  ▲') : ''), aktion: () => { f.sort = { feld: k, ab: f.sort.feld === k ? !f.sort.ab : k !== 'name' }; zeichneFenster(i); } })) },
     { text: 'Versteckte Dateien ' + (S.versteckte ? 'ausblenden' : 'anzeigen'), aktion: () => { S.versteckte = !S.versteckte; localStorage.setItem('ab.versteckte', S.versteckte ? '1' : '0'); ladeAlle(); } },
     { text: 'Zu Favoriten hinzufügen', ik: ikon('stern'), aktion: () => favoritHinzu(f.pfad) },
+    { text: 'In neuem Tab öffnen', ik: ikon('tab'), k: 'Strg+T', aktion: () => tabNeu(i, f.pfad) },
     { text: 'In neuem Fenster öffnen', ik: ikon('fensterNeu'), aktion: () => fensterHinzu(f.pfad) },
+    '-',
+    { text: 'Alle Dateien nach Datum ablegen …', ik: ikon('kalender'), aktion: () => datumAblegen(i, []) },
+    { text: 'Doppelte Dateien suchen …', ik: ikon('dup'), aktion: () => duplikatDialog(i) },
     !DEMO && { text: 'Im Windows-Explorer zeigen', ik: ikon('oeffnen'), aktion: () => post('api/oeffnen', { pfad: f.pfad, explorer: false }) }
   ] : [
     { text: eins?.ordner ? 'Öffnen' : 'Öffnen (Standardprogramm)', ik: ikon('oeffnen'), k: 'Enter', aus: !eins, aktion: () => oeffne(i, eins) },
+    eins?.ordner && { text: 'In neuem Tab öffnen', ik: ikon('tab'), k: 'Mittelklick', aktion: () => tabNeu(i, eins.pfad) },
     eins?.ordner && { text: 'In neuem Fenster öffnen', ik: ikon('fensterNeu'), aktion: () => fensterHinzu(eins.pfad) },
     '-',
     { text: g.length > 1 ? `Serienumbenennung (${g.length}) …` : 'Umbenennen', ik: ikon(g.length > 1 ? 'serie' : 'stift'), k: 'F2', aktion: () => umbenennenStart(i) },
@@ -791,6 +872,9 @@ function kontextmenue(x, y, i) {
     '-',
     !eins?.ordner && eins && { text: 'Großansicht', ik: ikon('vollbild'), k: 'Leertaste', aktion: () => grossansicht(i) },
     { text: 'In neuen Ordner verschieben …', ik: ikon('neuOrdner'), aktion: () => inNeuenOrdner(i, g) },
+    g.some(e => !e.ordner) && { text: 'Nach Datum in Ordner ablegen …', ik: ikon('kalender'), aktion: () => datumAblegen(i, g) },
+    g.filter(e => endung(e.name) === 'pdf').length >= 2 && { text: `${g.filter(e => endung(e.name) === 'pdf').length} PDFs zusammenfügen …`, ik: ikon('pdf'), aktion: () => pdfZusammen(i, g.filter(e => endung(e.name) === 'pdf')) },
+    eins && endung(eins.name) === 'pdf' && { text: 'PDF-Seiten drehen / entfernen …', ik: ikon('drehen'), aktion: () => pdfSeiten(i, eins) },
     { text: 'Ausschneiden', ik: ikon('schere'), k: 'Strg+X', aktion: () => kopieren(i, true) },
     { text: 'Kopieren', ik: ikon('kopie'), k: 'Strg+C', aktion: () => kopieren(i, false) },
     eins?.ordner && S.ablage && { text: 'In diesen Ordner einfügen', ik: ikon('einf'), aktion: () => einfuegen(i, eins.pfad) },
@@ -834,6 +918,8 @@ async function ladeOrte() {
   gruppe('Laufwerke', S.orte.laufwerke || [], 'platte');
   el.append(h('<div class="gruppe">Werkzeuge</div>'));
   const k = h(`<div class="ort">${ikon('korb')}<span>Papierkorb</span><span class="zahl">${pk || ''}</span></div>`); k.onclick = papierkorbDialog; el.append(k);
+  const du = h(`<div class="ort" title="Im aktiven Fenster samt Unterordnern">${ikon('dup')}<span>Doppelte Dateien</span></div>`); du.onclick = () => duplikatDialog(S.aktiv); el.append(du);
+  const ab = h(`<div class="ort" title="Dateien des aktiven Fensters in Jahres-/Monatsordner verschieben">${ikon('kalender')}<span>Nach Datum ablegen</span></div>`); ab.onclick = () => datumAblegen(S.aktiv, gewaehlte()); el.append(ab);
 }
 async function favoritHinzu(p) {
   if (S.orte.favoriten.some(f => f.pfad === p)) return melde('Ist schon ein Favorit.');
@@ -1059,11 +1145,13 @@ function artenBearbeiten(fertig) {
 // ---------- Einfärben ----------
 const PALETTE = [['Windows-Gelb', '#F4C542'], ['Gelb', '#FDD835'], ['Bernstein', '#FFB300'], ['Orange', '#FB8C00'], ['Rotorange', '#F4511E'], ['Rot', '#E53935'], ['Dunkelrot', '#A31515'], ['Pink', '#D81B60'], ['Lila', '#8E24AA'], ['Violett', '#5E35B1'], ['Indigo', '#3949AB'], ['Blau', '#1E88E5'], ['Hellblau', '#039BE5'], ['Türkis', '#00ACC1'], ['Petrol', '#00897B'], ['Grün', '#43A047'], ['Hellgrün', '#7CB342'], ['Oliv', '#827717'], ['Braun', '#6D4C41'], ['Grau', '#757575'], ['Blaugrau', '#546E7A'], ['Anthrazit', '#37474F'], ['Schwarz', '#212121'], ['Hellgrau', '#CFD8DC']];
 const STANDARD_VORLAGEN = [{ name: 'Personal', farbe: '#1E88E5', symbol: '👥' }, { name: 'Verträge', farbe: '#5E35B1', symbol: '📄' }, { name: 'Kunden', farbe: '#00897B', symbol: '👤' }, { name: 'Angebote', farbe: '#FB8C00', symbol: '🏷️' }, { name: 'Rechnungen', farbe: '#43A047', symbol: '🧮' }, { name: 'Schulungen', farbe: '#FDD835', symbol: '🎓' }, { name: 'Sicherheit', farbe: '#E53935', symbol: '🛡️' }, { name: 'Wichtig', farbe: '#D81B60', symbol: '⭐' }, { name: 'Erledigt', farbe: '#757575', symbol: '✔' }, { name: 'Archiv', farbe: '#6D4C41', symbol: '📚' }];
+const GLYPHEN = [['\uE716', 'Personen'], ['\uE8A5', 'Dokument'], ['\uE77B', 'Kontakt'], ['\uE8EC', 'Etikett'], ['\uE8EF', 'Rechner'], ['\uE7BE', 'Schulung'], ['\uEA18', 'Schild'], ['\uE734', 'Stern'], ['\uE73E', 'Häkchen'], ['\uE8F1', 'Bibliothek'], ['\uE80F', 'Haus'], ['\uE787', 'Kalender'], ['\uE715', 'Post'], ['\uE72E', 'Schloss'], ['\uE7C3', 'Seite'], ['\uE8B7', 'Ordner'], ['\uE913', 'Werkzeug'], ['\uE804', 'Auto'], ['\uE909', 'Welt'], ['\uE7BA', 'Warnung']];
 const SYMBOLE = ['', '⭐', '❗', '✔', '❌', '🔒', '📌', '📁', '📄', '📊', '📷', '🎵', '🎬', '💶', '🧾', '📦', '🏠', '🚗', '✈️', '🏥', '🎓', '👥', '👤', '📞', '✉️', '🗓️', '⏳', '🔧', '💡', '🛡️', '❤️', '🌱', '🔥', '🏷️', '📚', '🧮', '⚠️', '🗑️'];
 async function setzeFarbe(liste, v) {
   if (!liste.length) return; merkeRueck('Einfärben', { typ: 'farbe', vorher: liste.map(e => ({ pfad: e.pfad, farbe: e.farbe })) });
-  await post('api/farbe', { pfade: liste.map(e => e.pfad), farbe: v ? v.farbe : null, symbol: v?.symbol || '', notiz: v?.notiz || '' });
-  melde(v ? `${liste.length} eingefärbt (${v.name || v.farbe}).` : 'Farbe entfernt.');
+  const r = await post('api/farbe', { pfade: liste.map(e => e.pfad), farbe: v ? v.farbe : null, symbol: v?.symbol || '', notiz: v?.notiz || '', fett: v?.fett !== false, symbolfarbe: v?.symbolfarbe || 'auto' });
+  if (r.fehler?.length) melde(`Im Windows-Explorer nicht möglich: ${r.fehler.slice(0, 3).join(' · ')}`, 'fehler');
+  else melde((v ? `${liste.length} eingefärbt (${v.name || v.farbe}).` : 'Farbe entfernt.') + (r.explorer ? ' Auch im Windows-Explorer – falls ein Ordner noch alt aussieht: dort F5 drücken.' : ''), '', { text: 'Rückgängig', aktion: rueckgaengig });
   ladeAlle(); ladeOrte();
 }
 function farbDialog(liste) {
@@ -1085,11 +1173,12 @@ function farbDialog(liste) {
     { text: 'Abbrechen' },
     { text: `Auf ${liste.length} ${liste.length === 1 ? 'Element' : 'Elemente'} anwenden`, klasse: 'primaer', aktion: async zu => { zu(); setzeFarbe(liste, Object.assign({ name: '' }, st)); } }
   ]);
-  d.links.innerHTML = `<span title="Im Entwurf wirkt die Farbe im AB-Dateibrowser. Die Übertragung in den Windows-Explorer (desktop.ini) folgt als nächster Schritt.">ⓘ Wirkt im AB-Dateibrowser</span>`;
+  d.links.innerHTML = S.einst.helfer && S.einst.explorerFarben ? 'ⓘ Ordner werden auch im Windows-Explorer eingefärbt' : 'ⓘ Wirkt im AB-Dateibrowser';
   const pal = $('#fPal', el), sym = $('#fSym', el);
   pal.innerHTML = PALETTE.map(([n, c]) => `<button title="${n} ${c}" data-c="${c}" style="background:${c}"></button>`).join('');
   pal.onclick = ev => { const b = ev.target.closest('[data-c]'); if (b) { st.farbe = b.dataset.c; zeichne(); } };
-  sym.innerHTML = SYMBOLE.map(s => `<button data-s="${esc(s)}" title="${s ? '' : 'Kein Symbol'}">${s || '∅'}</button>`).join('');
+  const syms = SYMBOLE.concat(/Win/.test(navigator.platform) ? GLYPHEN.map(g => g[0]) : []);
+  sym.innerHTML = syms.map(s => `<button data-s="${esc(s)}" title="${s ? (GLYPHEN.find(g => g[0] === s)?.[1] || '') : 'Kein Symbol'}" ${/^[\uE000-\uF8FF]$/.test(s) ? 'style="font-family:\'Segoe Fluent Icons\',\'Segoe MDL2 Assets\';font-size:17px"' : ''}>${s || '∅'}</button>`).join('');
   sym.onclick = ev => { const b = ev.target.closest('[data-s]'); if (b) { st.symbol = b.dataset.s; $('#fText', el).value = ''; zeichne(); } };
   $('#fText', el).oninput = ev => { st.symbol = ev.target.value.trim(); zeichne(); };
   $('#fNotiz', el).value = st.notiz; $('#fNotiz', el).oninput = ev => st.notiz = ev.target.value;
@@ -1121,7 +1210,7 @@ function farbDialog(liste) {
     hex.value = st.farbe;
     $('#fVs', el).innerHTML = `${ordnerSvg(st.farbe, st.symbol, 128)}${ordnerSvg(st.farbe, st.symbol, 48)}${ordnerSvg(st.farbe, st.symbol, 32)}${ordnerSvg(st.farbe, st.symbol, 16)}<div class="dunkel">${ordnerSvg(st.farbe, st.symbol, 48)}${ordnerSvg(st.farbe, st.symbol, 32)}${ordnerSvg(st.farbe, st.symbol, 16)}</div>`;
   }
-  if (st.symbol && !SYMBOLE.includes(st.symbol)) $('#fText', el).value = st.symbol;
+  if (st.symbol && !syms.includes(st.symbol)) $('#fText', el).value = st.symbol;
   zeichneVorlagen(); zeichne();
 }
 
@@ -1133,7 +1222,7 @@ async function papierkorbDialog() {
     { text: 'Schließen' },
     { text: 'Wiederherstellen', klasse: 'primaer', aktion: async () => { const ids = gew(); if (!ids.length) return; try { await post('api/papierkorb/wiederherstellen', { ids }); melde(`${ids.length} wiederhergestellt.`); fuelle(); ladeAlle(); ladeOrte(); } catch (e) { melde(e.message, 'fehler'); } } }
   ], 'breit');
-  d.links.textContent = 'Gelöschtes landet hier und kann wiederhergestellt werden.';
+  d.links.textContent = S.einst.papierkorb === 'windows' && S.einst.helfer ? 'Mit Entf Gelöschtes liegt im Windows-Papierkorb. Hier liegen ältere Fassungen (z. B. vor PDF-Bearbeitung).' : 'Gelöschtes landet hier und kann wiederhergestellt werden.';
   const gew = () => $$('#pkL input:checked', el).map(c => c.value);
   $('#pkAlle', el).onchange = ev => $$('#pkL input', el).forEach(c => c.checked = ev.target.checked);
   async function fuelle() {
@@ -1143,16 +1232,152 @@ async function papierkorbDialog() {
   fuelle();
 }
 
+// ---------- Einstellungen ----------
+function einstDialog() {
+  const e = S.einst;
+  const el = h(`<div>
+    <div class="schalterzeile"><div><b>Löschen (Entf)</b><small>${e.helfer ? 'Wohin gelöschte Dateien kommen.' : 'Der Windows-Papierkorb ist nur unter Windows mit dem Hilfsprogramm verfügbar.'}</small></div>
+      <select id="eKorb" ${e.helfer ? '' : 'disabled'}><option value="windows">Windows-Papierkorb</option><option value="eigen">Papierkorb des AB-Dateibrowsers (mit Strg+Z)</option></select></div>
+    <div class="schalterzeile"><div><b>Ordnerfarben auch im Windows-Explorer</b><small>Schreibt desktop.ini und ein Symbol in den Ordner, wie das Programm „Ordner einfärben“.</small></div>
+      <input type="checkbox" id="eFarben" ${e.helfer ? '' : 'disabled'}></div>
+    <div class="schalterzeile"><div><b>Dokumentarten</b><small>Vorauswahl für die Serienumbenennung.</small></div><button id="eArten">Bearbeiten …</button></div>
+    <div class="schalterzeile"><div><b>Zeilenhöhe</b><small>Größere Zeilen für Touch-Bildschirme.</small></div><select id="eDichte"><option value="">Normal</option><option value="gross">Groß</option></select></div>
+  </div>`);
+  $('#eKorb', el).value = e.papierkorb; $('#eFarben', el).checked = !!e.explorerFarben; $('#eDichte', el).value = document.documentElement.dataset.dichte || '';
+  $('#eArten', el).onclick = () => artenBearbeiten(() => {});
+  dialog(`${ikon('zahnrad')} Einstellungen`, el, [{ text: 'Abbrechen' }, { text: 'Speichern', klasse: 'primaer', aktion: async zu => {
+    S.einst = Object.assign(S.einst, await post('api/einst', { papierkorb: $('#eKorb', el).value, explorerFarben: $('#eFarben', el).checked }));
+    const d = $('#eDichte', el).value; if (d) document.documentElement.dataset.dichte = d; else delete document.documentElement.dataset.dichte; localStorage.setItem('ab.dichte', d);
+    zu(); melde('Einstellungen gespeichert.');
+  } }], 'klein');
+}
+
+// ---------- Doppelte Dateien ----------
+async function duplikatDialog(i) {
+  const f = S.fenster[i]; const start = f.pfad;
+  const el = h(`<div><p style="margin:0 0 10px;color:var(--muted);font-size:13px">Durchsucht „${esc(basename(start) || start)}“ mit allen Unterordnern. Gleich sind Dateien mit genau gleichem Inhalt, auch wenn der Name abweicht.</p><div id="dErg"><div class="lade">Wird gesucht … das kann bei großen Ordnern etwas dauern.</div></div></div>`);
+  const d = dialog(`${ikon('dup')} Doppelte Dateien`, el, [
+    { text: 'Alle außer der ältesten markieren', aktion: () => markiere('alt') },
+    { text: 'Alle außer der neuesten markieren', aktion: () => markiere('neu') },
+    { text: 'Schließen' },
+    { text: 'Markierte löschen', klasse: 'primaer', aktion: async (zu, b) => {
+      const pfade = $$('#dErg input:checked', el).map(c => c.value); if (!pfade.length) return melde('Nichts markiert.');
+      b.disabled = true; try { const r = await post('api/loeschen', { pfade }); meldeErgebnis(r, r.windows ? 'in den Windows-Papierkorb gelegt' : 'in den Papierkorb gelegt'); if (r.ids?.length) merkeRueck(`${r.ids.length} Duplikate gelöscht`, { typ: 'loeschen', ids: r.ids }); zu(); ladeAlle(); ladeOrte(); } catch (e) { melde(e.message, 'fehler'); b.disabled = false; }
+    } }
+  ], 'breit');
+  let gruppen = [];
+  function markiere(art) { $$('.dup-gruppe', el).forEach((g, k) => { const l = gruppen[k].dateien; const behalte = art === 'alt' ? 0 : l.length - 1; $$('input', g).forEach((c, j) => c.checked = j !== behalte); }); zaehle(); }
+  function zaehle() { const m = $$('#dErg input:checked', el); const gr = m.reduce((s, c) => s + +c.dataset.g, 0); d.links.textContent = `${gruppen.length} Gruppen · ${m.length} markiert (${fGroesse(gr)})`; }
+  try {
+    const r = await get('api/duplikate', { pfad: start }); gruppen = r.gruppen;
+    $('#dErg', el).innerHTML = gruppen.length ? gruppen.map(g => `<div class="dup-gruppe"><div class="gk">${g.dateien.length} gleiche Dateien · je ${fGroesse(g.groesse)}</div>${g.dateien.map(x => `<label class="dup-zeile"><input type="checkbox" value="${esc(x.pfad)}" data-g="${g.groesse}">${dateiSvg(x.name, 18)}<a data-pfad="${esc(x.pfad)}" title="${esc(x.pfad)}">${esc(x.name)} <small>${x.ort ? 'in ' + esc(x.ort) : '(dieser Ordner)'}</small></a><small>${fDatum(x.geaendert)}</small></label>`).join('')}</div>`).join('') + (r.unvollstaendig ? '<p class="leer">Die Suche wurde wegen der Größe gekürzt.</p>' : '')
+      : '<div class="leer">Keine doppelten Dateien gefunden.</div>';
+    $$('a[data-pfad]', el).forEach(a => a.onclick = ev => { ev.preventDefault(); d.zu(); const p = a.dataset.pfad; navigiere(i, dirname(p)); setTimeout(() => { const f2 = S.fenster[i]; f2.auswahl = new Set([p]); f2.fokus = p; aktualisiereAuswahl(i); sichtbarMachen(i, p); zeigeVorschau(); }, 400); });
+    el.addEventListener('change', zaehle); zaehle();
+  } catch (e) { $('#dErg', el).innerHTML = `<div class="leer">${esc(e.message)}</div>`; }
+}
+
+// ---------- PDF-Werkzeuge (pdf-lib + pdf.js, im Browser) ----------
+async function pdfLibs() { await ladeSkript('lib/pdf-lib.min.js'); await ladeSkript('lib/pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js'; }
+async function ladeBytes(p) { const r = await fetch(dateiUrl(p)); if (!r.ok) throw new Error('Datei nicht lesbar: ' + basename(p)); return new Uint8Array(await r.arrayBuffer()); }
+async function speichereDatei(ordner, name, bytes, ersetzen) {
+  const r = await fetch('api/schreiben?' + new URLSearchParams({ ordner, name, ersetzen: ersetzen ? '1' : '0' }), { method: 'POST', headers: { 'X-AB': '1', 'Content-Type': 'application/octet-stream' }, body: bytes });
+  const d = await r.json(); if (!r.ok) throw new Error(d.fehler || 'Speichern fehlgeschlagen'); return d;
+}
+async function pdfZusammen(i, liste) {
+  if (DEMO) return melde('PDF-Werkzeuge arbeiten mit echten Dateien – im installierten Programm verfügbar.');
+  const f = S.fenster[i]; let l = liste.slice();
+  const el = h(`<div><div class="feld"><label>Reihenfolge (mit ↑ ↓ ändern)</label><div class="reihenliste" id="zL"></div></div><div class="feld"><label>Name der neuen PDF</label><input type="text" id="zName"></div></div>`);
+  $('#zName', el).value = `${iso(Date.now())}_Zusammengefügt.pdf`;
+  const zeichne = () => { $('#zL', el).innerHTML = l.map((e, k) => `<div>${dateiSvg(e.name, 18)}<span>${esc(e.name)}</span><button data-k="${k}" data-r="-1" ${k ? '' : 'disabled'}>↑</button><button data-k="${k}" data-r="1" ${k < l.length - 1 ? '' : 'disabled'}>↓</button></div>`).join(''); };
+  $('#zL', el).onclick = ev => { const b = ev.target.closest('[data-k]'); if (!b) return; const k = +b.dataset.k, r = +b.dataset.r; [l[k], l[k + r]] = [l[k + r], l[k]]; zeichne(); };
+  zeichne();
+  dialog(`${ikon('pdf')} ${l.length} PDFs zusammenfügen`, el, [{ text: 'Abbrechen' }, { text: 'Zusammenfügen', klasse: 'primaer', aktion: async (zu, b) => {
+    b.disabled = true; b.textContent = 'Wird erstellt …';
+    try {
+      await pdfLibs(); const neu = await PDFLib.PDFDocument.create();
+      for (const e of l) { const d = await PDFLib.PDFDocument.load(await ladeBytes(e.pfad), { ignoreEncryption: true }); (await neu.copyPages(d, d.getPageIndices())).forEach(s => neu.addPage(s)); }
+      let name = $('#zName', el).value.trim() || 'Zusammengefügt.pdf'; if (!/\.pdf$/i.test(name)) name += '.pdf';
+      const r = await speichereDatei(f.pfad, name, await neu.save());
+      zu(); melde(`„${basename(r.pfad)}“ erstellt (${neu.getPageCount()} Seiten). Die Einzeldateien bleiben erhalten.`); await lade(i); f.auswahl = new Set([r.pfad]); f.fokus = r.pfad; aktualisiereAuswahl(i); zeigeVorschau();
+    } catch (e) { melde(e.message, 'fehler'); b.disabled = false; b.textContent = 'Zusammenfügen'; }
+  } }]);
+}
+async function pdfSeiten(i, e) {
+  if (DEMO) return melde('PDF-Werkzeuge arbeiten mit echten Dateien – im installierten Programm verfügbar.');
+  const f = S.fenster[i];
+  const el = h(`<div><p style="margin:0 0 10px;font-size:13px;color:var(--muted)">Seiten drehen oder entfernen. Gespeichert wird in dieselbe Datei; die alte Fassung kommt in den Papierkorb des AB-Dateibrowsers (Strg+Z holt sie zurück).</p><div class="reihe" style="margin-bottom:10px"><button id="pAlleL">⟲ Alle links drehen</button><button id="pAlleR">⟳ Alle rechts drehen</button></div><div class="seiten" id="pS"><div class="lade">Seiten werden geladen …</div></div></div>`);
+  const d = dialog(`${ikon('drehen')} Seiten bearbeiten – ${esc(e.name)}`, el, [{ text: 'Abbrechen' }, { text: 'Als Kopie speichern', aktion: (zu, b) => speichern(zu, b, false) }, { text: 'Speichern', klasse: 'primaer', aktion: (zu, b) => speichern(zu, b, true) }], 'breit');
+  let seiten = [], bytes;
+  try {
+    await pdfLibs(); bytes = await ladeBytes(e.pfad);
+    const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    seiten = Array.from({ length: doc.numPages }, (_, k) => ({ k, dreh: 0, weg: false }));
+    $('#pS', el).innerHTML = seiten.map(s => `<div class="seitekarte" data-k="${s.k}"><div class="bildr"><canvas></canvas></div><div class="kn"><button data-a="l" title="Links drehen">⟲</button><button data-a="r" title="Rechts drehen">⟳</button><button data-a="x" title="Seite entfernen / behalten">✕</button></div><small>Seite ${s.k + 1}</small></div>`).join('');
+    for (const s of seiten) { const pg = await doc.getPage(s.k + 1); const v0 = pg.getViewport({ scale: 1 }); const v = pg.getViewport({ scale: 150 / Math.max(v0.width, v0.height) }); const c = $(`.seitekarte[data-k="${s.k}"] canvas`, el); if (!c) break; c.width = v.width; c.height = v.height; await pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; }
+    d.links.textContent = `${seiten.length} Seiten`;
+  } catch (x) { $('#pS', el).innerHTML = `<div class="leer">${esc(x.message)}</div>`; }
+  const anzeigen = () => seiten.forEach(s => { const k = $(`.seitekarte[data-k="${s.k}"]`, el); if (!k) return; k.classList.toggle('weg', s.weg); $('canvas', k).style.transform = `rotate(${s.dreh}deg)`; });
+  $('#pS', el).onclick = ev => { const b = ev.target.closest('[data-a]'); if (!b) return; const s = seiten[+b.closest('.seitekarte').dataset.k]; if (b.dataset.a === 'l') s.dreh -= 90; if (b.dataset.a === 'r') s.dreh += 90; if (b.dataset.a === 'x') s.weg = !s.weg; anzeigen(); };
+  $('#pAlleL', el).onclick = () => { seiten.forEach(s => s.dreh -= 90); anzeigen(); }; $('#pAlleR', el).onclick = () => { seiten.forEach(s => s.dreh += 90); anzeigen(); };
+  async function speichern(zu, b, ersetzen) {
+    if (!seiten.length) return; if (seiten.every(s => s.weg)) return melde('Mindestens eine Seite muss bleiben.', 'fehler');
+    b.disabled = true;
+    try {
+      const doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+      seiten.forEach(s => { if (s.dreh % 360) { const pg = doc.getPage(s.k); pg.setRotation(PDFLib.degrees((((pg.getRotation().angle + s.dreh) % 360) + 360) % 360)); } });
+      seiten.filter(s => s.weg).map(s => s.k).sort((a, c) => c - a).forEach(k => doc.removePage(k));
+      const name = ersetzen ? e.name : e.name.replace(/\.pdf$/i, '') + ' (bearbeitet).pdf';
+      const r = await speichereDatei(dirname(e.pfad), name, await doc.save(), ersetzen);
+      if (r.altId) merkeRueck(`Seiten von „${e.name}“ bearbeitet`, { typ: 'loeschen', ids: [r.altId] });
+      zu(); melde(ersetzen ? `„${e.name}“ gespeichert.` : `Kopie „${basename(r.pfad)}“ gespeichert.`, '', r.altId ? { text: 'Rückgängig', aktion: rueckgaengig } : null); miniCache.clear(); await lade(i, true); zeigeVorschau();
+    } catch (x) { melde(x.message, 'fehler'); b.disabled = false; }
+  }
+}
+
+// ---------- Nach Datum in Ordner ablegen ----------
+function datumAblegen(i, liste) {
+  const f = S.fenster[i]; const dateien = (liste.length ? liste : f.eintraege).filter(e => !e.ordner);
+  if (!dateien.length) return melde('Keine Dateien zum Ablegen.');
+  const st = Object.assign({ schema: 'J/M', quelle: 'name' }, JSON.parse(localStorage.getItem('ab.ablage') || '{}'));
+  const MON = ['01 Januar', '02 Februar', '03 März', '04 April', '05 Mai', '06 Juni', '07 Juli', '08 August', '09 September', '10 Oktober', '11 November', '12 Dezember'];
+  const el = h(`<div><div class="reihe">
+    <div class="feld"><label>Ordner-Aufbau</label><select id="aS"><option value="J">2026</option><option value="J/M">2026 \\ 12</option><option value="J/MN">2026 \\ 12 Dezember</option><option value="J-M">2026-12</option><option value="J/M/T">2026 \\ 12 \\ 18</option></select></div>
+    <div class="feld"><label>Welches Datum</label><select id="aQ"><option value="name">Datum im Dateinamen, sonst Änderungsdatum</option><option value="geaendert">Änderungsdatum</option><option value="erstellt">Erstelldatum</option></select></div></div>
+    <div class="feld"><label>Vorschau – Unterordner in „${esc(basename(f.pfad) || f.pfad)}“</label><div class="vsbox"><table class="vs"><thead><tr><th>Zielordner</th><th>Dateien</th><th>Beispiel</th></tr></thead><tbody id="aV"></tbody></table></div></div></div>`);
+  $('#aS', el).value = st.schema; $('#aQ', el).value = st.quelle;
+  const ausName = n => { let m = /(20\d{2}|19\d{2})[-_. ]?(0[1-9]|1[0-2])[-_. ]?(0[1-9]|[12]\d|3[01])/.exec(n); if (m) return new Date(+m[1], +m[2] - 1, +m[3]); m = /(0[1-9]|[12]\d|3[01])\.(0[1-9]|1[0-2])\.(20\d{2})/.exec(n); if (m) return new Date(+m[3], +m[2] - 1, +m[1]); return null; };
+  const ziel = e => {
+    const d = (st.quelle === 'name' && ausName(e.name)) || new Date(st.quelle === 'erstellt' ? e.erstellt : e.geaendert);
+    const J = d.getFullYear(), M = String(d.getMonth() + 1).padStart(2, '0'), T = String(d.getDate()).padStart(2, '0');
+    return { J: [J], 'J/M': [J, M], 'J/MN': [J, MON[d.getMonth()]], 'J-M': [`${J}-${M}`], 'J/M/T': [J, M, T] }[st.schema].map(String);
+  };
+  const gruppen = () => { const g = new Map(); dateien.forEach(e => { const z = ziel(e).join(SEP); if (!g.has(z)) g.set(z, []); g.get(z).push(e); }); return [...g].sort((a, b) => a[0].localeCompare(b[0])); };
+  const zeichne = () => { st.schema = $('#aS', el).value; st.quelle = $('#aQ', el).value; const g = gruppen(); $('#aV', el).innerHTML = g.map(([z, l]) => `<tr><td>${ordnerSvg('#F4C542', '', 16)} ${esc(z)}</td><td>${l.length}</td><td title="${esc(l[0].name)}">${esc(l[0].name)}</td></tr>`).join(''); d.links.textContent = `${dateien.length} Dateien in ${g.length} Ordner`; };
+  const d = dialog(`${ikon('kalender')} Nach Datum in Ordner ablegen`, el, [{ text: 'Abbrechen' }, { text: 'Ablegen', klasse: 'primaer', aktion: async (zu, b) => {
+    b.disabled = true; localStorage.setItem('ab.ablage', JSON.stringify(st)); const paare = []; const fehler = [];
+    try {
+      for (const [z, l] of gruppen()) {
+        const r = await post('api/ordner-sicher', { pfad: join(f.pfad, z) });
+        const v = await post('api/verschieben', { quellen: l.map(e => e.pfad), ziel: r.pfad }); paare.push(...(v.paare || [])); fehler.push(...v.fehler);
+      }
+      if (paare.length) merkeRueck(`${paare.length} nach Datum abgelegt`, { typ: 'verschieben', paare });
+      zu(); if (fehler.length) meldeErgebnis({ ok: paare.length, fehler }, 'abgelegt'); else melde(`${paare.length} Dateien nach Datum abgelegt.`, '', { text: 'Rückgängig', aktion: rueckgaengig }); ladeAlle();
+    } catch (x) { melde(x.message, 'fehler'); b.disabled = false; }
+  } }]);
+  el.addEventListener('change', zeichne); zeichne();
+}
+
 // ---------- Über / Hilfe ----------
 function ueberDialog() {
   dialog('Über', `<div class="ueber"><img class="logo-bild" src="logo-ab.png" alt="Logo Andreas Beyer">
     <p style="font-size:18px;color:var(--text);font-weight:700;margin-bottom:2px">AB-Dateibrowser</p>
-    <p>Explorer für Dateien aller Art · Version ${esc(INFO.version || '0.2 (Entwurf)')}</p>
+    <p>Explorer für Dateien aller Art · Version ${esc(INFO.version || '0.3 (Entwurf)')}</p>
     <p style="margin-top:14px">Entwicklung und Konzept: <b>Andreas Beyer</b></p>
     <p style="font-size:12px;margin-top:14px">© ${new Date().getFullYear()} Andreas Beyer · Alle Rechte vorbehalten.<br>Läuft lokal auf diesem Rechner. Es werden keine Daten ins Internet übertragen.</p></div>`, [{ text: 'Schließen', klasse: 'primaer' }], 'klein');
 }
 function hilfeDialog() {
-  const k = [['Doppelklick / Enter', 'Ordner öffnen, Datei mit Standardprogramm öffnen'], ['F2', 'Umbenennen (bei mehreren: Serienumbenennung)'], ['Entf', 'In den Papierkorb'], ['Umsch+Entf', 'Endgültig löschen'], ['Strg+C / X / V', 'Kopieren / Ausschneiden / Einfügen'], ['Strg+A', 'Alles auswählen'], ['Strg / Umsch + Klick', 'Mehrere auswählen'], ['Ziehen', 'Verschieben (mit Strg: kopieren) – auch in andere Fenster, Ordner, Favoriten'], ['Leertaste', 'Großansicht, mit ← → durch die Dateien blättern'], ['Strg+Z', 'Rückgängig (Umbenennen, Verschieben, Löschen, Einfärben)'], ['Strg+T / Strg+W', 'Fenster öffnen / schließen'], ['Tab', 'Zum nächsten Fenster wechseln'], ['Alt+← / Alt+→ / Alt+↑', 'Zurück / Vor / Übergeordneter Ordner'], ['Rücktaste', 'Übergeordneter Ordner'], ['F5', 'Aktualisieren'], ['Strg+Umsch+N', 'Neuer Ordner'], ['Strg+P', 'Vorschau ein/aus'], ['Strg+F', 'Filter im aktiven Fenster']];
+  const k = [['Doppelklick / Enter', 'Ordner öffnen, Datei mit Standardprogramm öffnen'], ['F2', 'Umbenennen (bei mehreren: Serienumbenennung)'], ['Entf', 'In den Papierkorb'], ['Umsch+Entf', 'Endgültig löschen'], ['Strg+C / X / V', 'Kopieren / Ausschneiden / Einfügen'], ['Strg+A', 'Alles auswählen'], ['Strg / Umsch + Klick', 'Mehrere auswählen'], ['Ziehen', 'Verschieben (mit Strg: kopieren) – auch in andere Fenster, Ordner, Favoriten'], ['Leertaste', 'Großansicht, mit ← → durch die Dateien blättern'], ['Strg+Z', 'Rückgängig (Umbenennen, Verschieben, Löschen, Einfärben)'], ['Strg+T / Strg+W', 'Tab öffnen / schließen'], ['Strg+Tab', 'Nächster Tab'], ['Mittlere Maustaste auf Ordner', 'Ordner in neuem Tab öffnen'], ['Tab', 'Zum nächsten Fenster wechseln'], ['Alt+← / Alt+→ / Alt+↑', 'Zurück / Vor / Übergeordneter Ordner'], ['Rücktaste', 'Übergeordneter Ordner'], ['F5', 'Aktualisieren'], ['Strg+Umsch+N', 'Neuer Ordner'], ['Strg+P', 'Vorschau ein/aus'], ['Strg+F', 'Filter im aktiven Fenster']];
   dialog(`${ikon('hilfe')} Bedienung`, `<table class="hilfe-tab">${k.map(([a, b]) => `<tr><td><kbd>${esc(a)}</kbd></td><td>${esc(b)}</td></tr>`).join('')}</table><p style="font-size:12px;color:var(--muted)">Rechtsklick auf Dateien, Ordner oder freie Fläche zeigt alle Funktionen.</p>`, [{ text: 'Schließen', klasse: 'primaer' }]);
 }
 
@@ -1163,8 +1388,9 @@ document.addEventListener('keydown', ev => {
   const i = S.aktiv, f = aktivesFenster(); if (!f) return;
   const strg = ev.ctrlKey || ev.metaKey;
   if (ev.key === 'F1') { ev.preventDefault(); return hilfeDialog(); }
-  if (strg && ev.key.toLowerCase() === 't') { ev.preventDefault(); return fensterHinzu(); }
-  if (strg && ev.key.toLowerCase() === 'w') { ev.preventDefault(); return schliesseFenster(i); }
+  if (strg && ev.key.toLowerCase() === 't') { ev.preventDefault(); return tabNeu(i); }
+  if (strg && ev.key.toLowerCase() === 'w') { ev.preventDefault(); return tabSchliessen(i); }
+  if (strg && ev.key === 'Tab') { ev.preventDefault(); return tabWechsel(i, (f.tabI + (ev.shiftKey ? f.tabs.length - 1 : 1)) % f.tabs.length); }
   if (strg && ev.key.toLowerCase() === 'p') { ev.preventDefault(); return $('#knVorschau').click(); }
   if (strg && ev.key.toLowerCase() === 'f') { ev.preventDefault(); return $('.filter', paneEl(i))?.focus(); }
   if (ev.key === 'F5') { ev.preventDefault(); return lade(i, true); }
@@ -1214,6 +1440,7 @@ $$('.trenner').forEach(t => t.addEventListener('mousedown', ev => {
 // ---------- Kopfleiste ----------
 $('#knNeuesFenster').innerHTML = ikon('fensterNeu') + ' Fenster';
 $('#knNeuesFenster').onclick = () => fensterHinzu();
+$('#knNeuesFenster').title = 'Weiteres Fenster nebeneinander öffnen';
 $('#knVorschau').innerHTML = ikon('auge') + ' Vorschau';
 $('#knVorschau').onclick = ev => { const aus = document.body.classList.toggle('ohneVorschau'); ev.currentTarget.classList.toggle('an', !aus); localStorage.setItem('ab.vorschau', aus ? '0' : '1'); if (!aus) zeigeVorschau(); };
 if (localStorage.getItem('ab.vorschau') === '0') { document.body.classList.add('ohneVorschau'); $('#knVorschau').classList.remove('an'); }
@@ -1221,12 +1448,14 @@ $('#knPapierkorb').innerHTML = ikon('korb'); $('#knPapierkorb').onclick = papier
 $('#knTheme').innerHTML = ikon('mond');
 const thema = localStorage.getItem('ab.theme'); if (thema) document.documentElement.dataset.theme = thema;
 $('#knTheme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('ab.theme', t); };
+$('#knEinst').innerHTML = ikon('zahnrad'); $('#knEinst').onclick = einstDialog;
+if (localStorage.getItem('ab.dichte')) document.documentElement.dataset.dichte = localStorage.getItem('ab.dichte');
 $('#knHilfe').innerHTML = ikon('hilfe'); $('#knHilfe').onclick = hilfeDialog;
 $('#markeKnopf').onclick = ueberDialog; $('#signatur').onclick = ueberDialog;
 $('#vGroesser').innerHTML = ikon('breiter'); $('#vVoll').innerHTML = ikon('vollbild'); $('#vVoll').onclick = () => grossansicht(S.aktiv);
 $('#vGroesser').onclick = () => { const r = document.documentElement; const w = parseInt(getComputedStyle(r).getPropertyValue('--vorschau')) || 360; r.style.setProperty('--vorschau', (w < 600 ? Math.min(innerWidth * .55, 900) : 360) + 'px'); };
 
-function speichereSitzung() { if (!DEMO) localStorage.setItem('ab.sitzung', JSON.stringify(S.fenster.map(f => f.pfad))); }
+function speichereSitzung() { if (DEMO) return; S.fenster.forEach(tabSichern); localStorage.setItem('ab.sitzung2', JSON.stringify(S.fenster.map(f => ({ tabs: f.tabs.map(t => t.pfad), aktiv: f.tabI })))); }
 
 // =====================================================================
 //  Beispieldaten (nur wenn kein Programm-Server antwortet)
@@ -1246,7 +1475,7 @@ const Demo = (() => {
   scans.forEach((n, k) => d('D:\\Scans\\Eingang\\' + n, 180 + k * 37, k * .7, 'pdf'));
   d('D:\\Scans\\Eingang\\Kopierer-Protokoll.txt', 2, .2, 'txt', 'Kopierer Büro OG – Scan-Protokoll\n\n18.12.2026 08:12  7 Seiten  → Scan_20261218_0812.pdf\n18.12.2026 08:15  1 Seite   → Scan_20261218_0815.pdf\n18.12.2026 08:16  2 Seiten  → Scan_20261218_0816.pdf\n');
   [['2026-12-01_Rechnung_Elektro Schmidt.pdf', 220], ['2026-12-05_Rechnung_Bürobedarf Klein.pdf', 96], ['2026-12-09_Rechnung_Telekom.pdf', 140], ['2026-11-28_Rechnung_Stadtwerke.pdf', 310], ['Übersicht Rechnungen 2026.xlsx', 42]].forEach(([n, kb], k) => d(U + '\\Dokumente\\Rechnungen\\' + n, kb, k * 4 + 2, n.endsWith('xlsx') ? 'xlsx' : 'pdf'));
-  [['2026-07-14_Urlaubsantrag_Müller Anna.pdf'], ['2026-08-02_Urlaubsantrag_Schulz Peter.pdf'], ['2026-10-20_Urlaubstag_Becker Lisa.pdf']].forEach(([n], k) => d(U + '\\Dokumente\\Personal\\Urlaub 2026\\' + n, 120, 30 + k * 12, 'pdf'));
+  [['2026-07-14_Urlaubsantrag_Müller Anna.pdf'], ['2026-08-02_Urlaubsantrag_Schulz Peter.pdf'], ['2026-10-20_Urlaubstag_Becker Lisa.pdf']].forEach(([n], k) => d(U + '\\Dokumente\\Personal\\Urlaub 2026\\' + n, 120 + k * 7, 30 + k * 12, 'pdf'));
   d(U + '\\Dokumente\\Personal\\Mitarbeiterliste.xlsx', 28, 6, 'xlsx'); d(U + '\\Dokumente\\Personal\\Notizen Personalgespräch.docx', 34, 9, 'docx');
   d(U + '\\Dokumente\\Verträge\\Mietvertrag Halle 2.pdf', 840, 200, 'pdf'); d(U + '\\Dokumente\\Verträge\\Wartungsvertrag Heizung.pdf', 410, 90, 'pdf');
   d(U + '\\Dokumente\\Angebote\\Angebot 2026-117 Dachsanierung.docx', 64, 12, 'docx'); d(U + '\\Dokumente\\Angebote\\Angebot 2026-118 Fassade.docx', 58, 5, 'docx');
@@ -1260,6 +1489,7 @@ const Demo = (() => {
   [['Unterlagen_Steuerberater.zip', 12400], ['Bedienungsanleitung Kopierer.pdf', 5300], ['Setup_Druckertreiber.exe', 88000], ['Formular Reisekosten.docx', 31], ['Lieferschein 4711.pdf', 160]].forEach(([n, kb], k) => d(U + '\\Downloads\\' + n, kb, k + .3, endung(n)));
   d(U + '\\Desktop\\Wichtig – bitte lesen.txt', 1, .1, 'txt', 'Willkommen im AB-Dateibrowser!\n\nProbieren Sie:\n• Zweites Fenster öffnen (oben „Fenster“) und Dateien hinüberziehen\n• Mehrere PDFs markieren → F2 → Serienumbenennung\n• Rechtsklick auf einen Ordner → Einfärben\n• Entf → Papierkorb, mit „Rückgängig“ zurückholen');
   d(U + '\\Desktop\\Telefonliste.xlsx', 18, 3, 'xlsx');
+  d(U + '\\Downloads\\Telefonliste (1).xlsx', 18, 1, 'xlsx'); d(U + '\\Dokumente\\Telefonliste Kopie.xlsx', 18, 40, 'xlsx');
   d('D:\\Sicherung\\Sicherung_2026-12-01.zip', 820000, 17, 'zip');
 
   const lc = s => s.toLowerCase();
@@ -1302,11 +1532,16 @@ const Demo = (() => {
       await new Promise(r => setTimeout(r, 40));
       const [pfadteil, qs] = url.split('?'); const q = new URLSearchParams(qs || '');
       const r = m + ' ' + pfadteil;
-      if (r === 'GET api/ich') return { version: '0.2 (Entwurf) · Beispieldaten', windows: true, demo: true };
+      if (r === 'GET api/ich') return { version: '0.3 (Entwurf) · Beispieldaten', windows: true, demo: true };
       if (r === 'GET api/orte') return { schnell: [['Desktop', 'Desktop', 'desktop'], ['Downloads', 'Downloads', 'download'], ['Dokumente', 'Dokumente', 'doku'], ['Bilder', 'Bilder', 'bild'], ['Andreas', '', 'haus']].map(([n, p, i]) => ({ name: n, pfad: p ? U + '\\' + p : U, ikon: i })), laufwerke: [{ name: 'Laufwerk C:', pfad: 'C:\\' }, { name: 'Laufwerk D:', pfad: 'D:\\' }], favoriten: meta.favoriten.length ? meta.favoriten : (meta.favoriten = [{ name: 'Scan-Eingang', pfad: 'D:\\Scans\\Eingang', farbe: '#D81B60', symbol: '⭐' }, { name: 'Rechnungen', pfad: U + '\\Dokumente\\Rechnungen', farbe: '#43A047', symbol: '🧮' }]) };
       if (r === 'GET api/liste') { const p = finde(q.get('pfad')); if (!p || !fs.get(p).ordner) throw new Error('Ordner nicht gefunden: ' + q.get('pfad')); return { pfad: p, eintraege: kinder(p).map(eintrag) }; }
       if (r === 'GET api/info') { const l = unter(q.get('pfad')).filter(k => k !== q.get('pfad')); return { ordner: l.filter(k => fs.get(k).ordner).length, dateien: l.filter(k => !fs.get(k).ordner).length, groesse: l.reduce((s, k) => s + (fs.get(k).groesse || 0), 0) }; }
       if (r === 'GET api/meta') return meta;
+      if (r === 'POST api/leer-entfernen') { for (const x of b.paare) { let d = x.ordner; while (d && lc(d) !== lc(x.bis) && lc(d).startsWith(lc(x.bis)) && fs.get(d)?.ordner && !kinder(d).length) { fs.delete(d); farben.delete(d); d = dirname(d); } } return { ok: true }; }
+      if (r === 'GET api/einst') return { helfer: false, windows: true, papierkorb: 'eigen', explorerFarben: true };
+      if (r === 'POST api/einst') return { papierkorb: 'eigen', explorerFarben: true };
+      if (r === 'POST api/ordner-sicher') { let akt = ''; for (const t of b.pfad.split('\\')) { akt = akt ? (akt.endsWith('\\') ? akt + t : akt + '\\' + t) : t + '\\'; if (!finde(akt)) o(akt, 0); } return { pfad: finde(b.pfad) || b.pfad }; }
+      if (r === 'GET api/duplikate') { const st = q.get('pfad'); const nach = new Map(); unter(st).filter(k => !fs.get(k).ordner).forEach(k => { const x = fs.get(k); const key = x.groesse + '|' + (x.art || '') + '|' + JSON.stringify(x.inhalt || ''); if (!nach.has(key)) nach.set(key, []); nach.get(key).push(k); }); return { gruppen: [...nach.values()].filter(l => l.length > 1).map(l => ({ groesse: fs.get(l[0]).groesse, dateien: l.map(k => Object.assign(eintrag(k), { ort: dirname(k).slice(st.length).replace(/^\\/, '') })) })), unvollstaendig: false }; }
       if (r === 'GET api/suche') { const st = q.get('pfad'), w = lc(q.get('q') || ''); const l = unter(st).filter(k => k !== st && lc(basename(k)).includes(w)).map(k => Object.assign(eintrag(k), { ort: dirname(k).slice(st.length).replace(/^\\/, '') })); return { eintraege: l, unvollstaendig: false }; }
       if (r === 'POST api/meta') { Object.assign(meta, b); return { ok: true }; }
       if (r === 'GET api/papierkorb') return { eintraege: pk.slice().sort((a, c) => c.geloescht - a.geloescht) };
@@ -1341,11 +1576,17 @@ const Demo = (() => {
   if (DEMO) { $('#demoHinweis').hidden = false; }
   SEP = INFO.trenner || '\\';
   try { S.meta = await get('api/meta'); } catch (e) {}
+  try { S.einst = await get('api/einst'); } catch (e) {}
   await ladeOrte();
   let start = [];
   if (DEMO) start = ['D:\\Scans\\Eingang', 'C:\\Benutzer\\Andreas\\Dokumente'];
-  else { try { start = JSON.parse(localStorage.getItem('ab.sitzung') || '[]'); } catch (e) {} if (!start.length) start = [S.orte.schnell?.find(o => o.name === 'Dokumente')?.pfad || INFO.home]; }
-  start.slice(0, 4).forEach(p => { const f = neuesFenster(p); f.verlauf = [p]; f.vi = 0; });
+  else { try { start = JSON.parse(localStorage.getItem('ab.sitzung2') || '[]'); } catch (e) {} if (!start.length) start = [S.orte.schnell?.find(o => o.name === 'Dokumente')?.pfad || INFO.home]; }
+  start.slice(0, 4).forEach(x => {
+    const tabs = typeof x === 'string' ? [x] : (x.tabs || []).filter(Boolean); if (!tabs.length) return;
+    const k = Math.min(Math.max(0, x.aktiv | 0), tabs.length - 1); const f = neuesFenster(tabs[k]);
+    f.tabs = tabs.map(p => ({ pfad: p, verlauf: [p], vi: 0 })); f.tabI = k; f.verlauf = [tabs[k]]; f.vi = 0;
+  });
+  if (DEMO) { S.fenster[1].tabs.push({ pfad: 'C:\\Benutzer\\Andreas\\Bilder\\Baustelle Lindenstraße', verlauf: ['C:\\Benutzer\\Andreas\\Bilder\\Baustelle Lindenstraße'], vi: 0 }); }
   layoutFenster();
   S.fenster.forEach((_, i) => lade(i));
 })();
