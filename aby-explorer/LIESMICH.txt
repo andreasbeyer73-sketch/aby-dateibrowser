@@ -1,28 +1,60 @@
-AB-Dateibrowser – Entwurf 0.3
+﻿AB-Dateibrowser – Version 0.4 (Entwurf)
+Entwicklung: Andreas Beyer
 
-STARTEN
-1. Zip-Datei entpacken, z. B. nach C:\Tools\AB-Dateibrowser
-2. START.bat doppelklicken. Ein schwarzes Fenster öffnet sich, der Browser zeigt http://127.0.0.1:8091
-   (Falls Windows SmartScreen warnt: "Weitere Informationen" -> "Trotzdem ausführen")
-3. Zum Beenden das schwarze Fenster schließen.
+INSTALLIEREN (empfohlen)
+1. AB-Dateibrowser-Setup-0.4.exe starten (bei der Zip-Lieferung vorher entpacken).
+   Falls Windows SmartScreen warnt: "Weitere Informationen" -> "Trotzdem ausführen".
+   Das Setup ist nicht digital signiert, deshalb kommt diese Warnung.
+2. Auswahl: Desktop-Verknüpfung und Rechtsklick "Mit AB-Dateibrowser öffnen" (beides vorbelegt).
+3. Fertig. Das Programm steht im Startmenü und läuft in einem eigenen Fenster, ohne Browser.
+   Windows 11 zeigt den Rechtsklick-Eintrag unter "Weitere Optionen anzeigen".
+
+Installiert wird nach C:\Program Files\AB-Dateibrowser.
+Ihre Daten (Farben, Favoriten, Vorlagen, eigener Papierkorb) liegen unter
+%LOCALAPPDATA%\AB-Dateibrowser\daten und bleiben bei Updates und beim Deinstallieren erhalten.
+Deinstallieren: Einstellungen -> Apps -> AB-Dateibrowser.
+
+Voraussetzung: Windows 10 oder 11 (64 Bit) mit "Microsoft Edge WebView2 Runtime".
+Die Runtime ist bei Windows 11 und aktuellen Windows-10-Rechnern vorhanden. Fehlt sie, weist das
+Setup darauf hin und öffnet auf Wunsch die Download-Seite von Microsoft.
+
+Daten aus der Version 0.3 (START.bat) übernehmen: daten\meta.json aus dem alten Ordner nach
+%LOCALAPPDATA%\AB-Dateibrowser\daten kopieren, während der AB-Dateibrowser geschlossen ist.
 
 Das Programm ist nur auf diesem Rechner erreichbar und schickt keine Daten ins Internet.
 
-WAS DER ENTWURF KANN
+WAS DER AB-DATEIBROWSER KANN
 - Bis zu 4 Fenster nebeneinander, jedes mit Tabs (Strg+T, Strg+W, Mittelklick auf Ordner)
+- Pinnadel: Fenster anheften. Es bleibt auf seinem Ordner, Unterordner öffnen sich im Nachbarfenster.
 - Dateien per Ziehen verschieben (Strg = kopieren), auch auf Tabs, Ordner und Favoriten
-- Vorschau: PDF, Bilder, Text, Word, Excel, Video, Audio; Leertaste = Großansicht mit Blättern
+- ZIP: Rechtsklick -> "Zu ZIP packen", "Entpacken nach ...", "Hier entpacken", "Entpacken in Fenster".
+  Die Vorschau zeigt den Inhalt eines ZIPs, einzelne Dateien daraus lassen sich ansehen.
+- OneDrive steht im Schnellzugriff (privat und Arbeit/Schule)
+- Vorschau: PDF, Bilder, Text, Word, Excel, Video, Audio, ZIP; Leertaste = Großansicht mit Blättern
 - PDF-Miniaturen in der Kachelansicht
 - Umbenennen (F2), Serienumbenennung mit Dokumentart, freiem Namen, Namensliste, Datum, Nummer,
   Suchen/Ersetzen, Zeichen entfernen, neuer Endung
 - Ordner einfärben – auch im Windows-Explorer (desktop.ini, wie "Ordner einfärben");
   vorhandene Vorlagen aus "Ordner einfärben" werden beim ersten Start übernommen
 - Löschen in den Windows-Papierkorb (umstellbar unter Einstellungen)
-- Strg+Z: Rückgängig für Umbenennen, Verschieben, Einfärben, PDF-Bearbeitung
+- Strg+Z: Rückgängig für Umbenennen, Verschieben, Einfärben, Packen, Entpacken, PDF-Bearbeitung
 - Doppelte Dateien finden, PDFs zusammenfügen, PDF-Seiten drehen/entfernen
 - Dateien nach Datum in Jahres-/Monatsordner ablegen
 - Suche in Unterordnern, Filter nach Dateityp, Favoriten, Zuletzt geöffnet, Hell/Dunkel
 
-HILFSPROGRAMM
-helfer\ab-helfer.exe übernimmt unter Windows Ordnerfarben und Windows-Papierkorb.
-Es enthält die Logik aus OrdnerFarbe.cs. Neu bauen: helfer\BAUEN.bat.
+ZIP-GRENZEN
+Packen bis 4 GB je ZIP. Entpacken auch größerer ZIPs (ZIP64). Kennwortgeschützte ZIPs werden
+nicht unterstützt. Gefährliche Pfade in fremden ZIPs (z. B. "..\") werden übersprungen.
+
+OHNE INSTALLATION (portabel, für Entwickler)
+START.bat startet den Dienst mit node.exe und öffnet die Oberfläche im Browser (Port 8091).
+Die Daten liegen dann im Unterordner daten.
+
+TECHNIK
+- AB-Dateibrowser.exe: Programmfenster (Microsoft WebView2). Startet ab-node.exe server.js unsichtbar,
+  der Dienst beendet sich von selbst, wenn kein Fenster mehr offen ist.
+  Quelltext: fenster\AbFenster.cs, neu bauen mit fenster\BAUEN.bat.
+- helfer\ab-helfer.exe übernimmt Ordnerfarben und Windows-Papierkorb (Logik aus OrdnerFarbe.cs).
+  Neu bauen: helfer\BAUEN.bat.
+- Keine weiteren Abhängigkeiten. Die Oberfläche ist eine Webseite (programm\index.html), damit der
+  AB-Dateibrowser später auch auf einem Server oder in der Einsatzplanung laufen kann.

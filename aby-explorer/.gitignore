@@ -1,3 +1,7 @@
 daten/
 node.exe
+ab-node.exe
 helfer/*.exe
+fenster/*.exe
+fenster/*.dll
+setup/*.exe

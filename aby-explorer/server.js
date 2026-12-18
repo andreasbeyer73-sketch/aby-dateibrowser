@@ -14,12 +14,23 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
+const zip = require('./zip');
 
-const VERSION = '0.3 (Entwurf)';
-const PORT = parseInt(process.env.AB_PORT || '8091', 10);
+const VERSION = '0.4 (Entwurf)';
+let PORT = parseInt(process.env.AB_PORT || '8091', 10);
 const WIN = process.platform === 'win32';
 const PROGRAMM = path.join(__dirname, 'programm');
-const DATEN = path.join(__dirname, 'daten');
+// Programmfenster (Setup-Version): Daten im Benutzerprofil, z. B. %LOCALAPPDATA%\AB-Dateibrowser\daten
+const DATEN = process.env.AB_DATEN ? path.resolve(process.env.AB_DATEN) : path.join(__dirname, 'daten');
+const AUTO_ENDE = process.argv.includes('--auto-ende');      // beendet sich, wenn kein Fenster mehr offen ist
+const PORT_SUCHE = process.argv.includes('--port-suche');    // Port belegt: nächsten freien nehmen (8091…8110)
+if (process.env.AB_LOG) {
+  const logDatei = path.resolve(process.env.AB_LOG);
+  try { if (fs.statSync(logDatei).size > 1e6) fs.renameSync(logDatei, logDatei + '.alt'); } catch (e) {}
+  const schreibe = (...a) => { try { fs.appendFileSync(logDatei, new Date().toISOString() + ' ' + a.map(x => x instanceof Error ? x.stack : typeof x === 'string' ? x : JSON.stringify(x)).join(' ') + '\n'); } catch (e) {} };
+  console.log = schreibe; console.error = schreibe;
+}
+let letzteAnfrage = Date.now();
 const META_DATEI = path.join(DATEN, 'meta.json');
 const PK_ORDNER = path.join(DATEN, 'papierkorb');
 const PK_INDEX = path.join(DATEN, 'papierkorb.json');
@@ -125,13 +136,19 @@ const fehlerText = (e, name) => ({ EACCES: 'Keine Berechtigung', EPERM: 'Keine B
 // ---------- Dateisystem ----------
 async function laufwerke() {
   const h = os.homedir();
+  // OneDrive: privat (OneDriveConsumer) und Arbeit/Schule (OneDriveCommercial). Bei aktivierter
+  // OneDrive-Sicherung liegen Desktop/Dokumente/Bilder im OneDrive-Ordner, nicht im Benutzerordner.
+  const od = [...new Set([process.env.OneDriveConsumer, process.env.OneDriveCommercial, process.env.OneDrive].filter(Boolean))].filter(p => fs.existsSync(p));
+  if (WIN && !od.length) { try { for (const n of fs.readdirSync(h)) if (/^OneDrive( - |$)/i.test(n)) od.push(path.join(h, n)); } catch (e) {} }
+  const finde = (...namen) => { for (const basis of [h, ...od]) for (const n of namen) { const p = path.join(basis, n); if (fs.existsSync(p)) return p; } return null; };
   const schnell = [
-    { name: 'Desktop', pfad: path.join(h, 'Desktop'), ikon: 'desktop' },
-    { name: 'Downloads', pfad: path.join(h, 'Downloads'), ikon: 'download' },
-    { name: 'Dokumente', pfad: path.join(h, WIN ? 'Documents' : 'Documents'), ikon: 'doku' },
-    { name: 'Bilder', pfad: path.join(h, WIN ? 'Pictures' : 'Pictures'), ikon: 'bild' },
+    { name: 'Desktop', pfad: finde('Desktop', 'Schreibtisch'), ikon: 'desktop' },
+    { name: 'Downloads', pfad: finde('Downloads'), ikon: 'download' },
+    { name: 'Dokumente', pfad: finde('Documents', 'Dokumente'), ikon: 'doku' },
+    { name: 'Bilder', pfad: finde('Pictures', 'Bilder'), ikon: 'bild' },
+    ...od.map(p => ({ name: path.basename(p), pfad: p, ikon: 'wolke' })),
     { name: 'Benutzerordner', pfad: h, ikon: 'haus' }
-  ].filter(x => fs.existsSync(x.pfad));
+  ].filter(x => x.pfad);
   const lw = [];
   if (WIN) { for (const b of 'CDEFGHIJKLMNOPQRSTUVWXYZ') { const p = b + ':\\'; try { await fsp.access(p); lw.push({ name: `Laufwerk ${b}:`, pfad: p }); } catch (e) {} } }
   else lw.push({ name: 'System (/)', pfad: '/' });
@@ -247,7 +264,7 @@ async function endgueltig(id) {
 
 // ---------- API ----------
 const api = {
-  'GET /api/ich': async () => ({ version: VERSION, windows: WIN, trenner: path.sep, home: os.homedir(), demo: false }),
+  'GET /api/ich': async () => ({ app: 'AB-Dateibrowser', version: VERSION, windows: WIN, trenner: path.sep, home: os.homedir(), demo: false }),
   'GET /api/orte': async () => Object.assign(await laufwerke(), { favoriten: meta.favoriten }),
   'GET /api/liste': async q => { const p = pruefePfad(q.get('pfad')); return { pfad: p, eltern: path.dirname(p) === p ? null : path.dirname(p), eintraege: await liste(p, q.get('versteckte') === '1') }; },
   'GET /api/suche': async q => suche(pruefePfad(q.get('pfad')), q.get('q'), q.get('versteckte') === '1'),
@@ -348,6 +365,33 @@ const api = {
   'GET /api/papierkorb': async () => ({ eintraege: papierkorb.slice().sort((a, b) => b.geloescht - a.geloescht) }),
   'POST /api/papierkorb/wiederherstellen': async b => { const r = []; for (const id of b.ids || []) r.push(await ausPapierkorb(id)); return { pfade: r }; },
   'POST /api/papierkorb/endgueltig': async b => { for (const id of b.ids || []) await endgueltig(id); return { ok: true }; },
+  'POST /api/zip': async b => {
+    const quellen = (b.pfade || []).map(pruefePfad);
+    if (!quellen.length) throw new Fehler(400, 'Nichts ausgewählt.');
+    const ordner = b.ordner ? pruefePfad(b.ordner) : path.dirname(quellen[0]);
+    let name = String(b.name || '').trim() || (quellen.length === 1 ? path.basename(quellen[0]).replace(/\.[^.]+$/, '') : path.basename(ordner) || 'Archiv');
+    if (!/\.zip$/i.test(name)) name += '.zip';
+    const ziel = await freierName(ordner, pruefeName(name));
+    if (quellen.some(q => schluessel(ziel).startsWith(schluessel(q) + path.sep))) throw new Fehler(400, 'Das ZIP kann nicht im gepackten Ordner selbst liegen.');
+    return zip.packe(quellen, ziel);
+  },
+  'GET /api/zip-inhalt': async q => zip.inhalt(pruefePfad(q.get('pfad'))),
+  'POST /api/entpacken': async b => {
+    const datei = pruefePfad(b.pfad);
+    let ziel = b.ziel ? pruefePfad(b.ziel) : path.dirname(datei);
+    let eigenerOrdner = null;
+    if (b.eigenerOrdner !== false) {                 // Standard: in neuen Unterordner mit dem Namen des ZIPs
+      eigenerOrdner = await freierName(ziel, path.basename(datei).replace(/\.zip$/i, '') || 'Entpackt');
+      await fsp.mkdir(eigenerOrdner); ziel = eigenerOrdner;
+    }
+    try {
+      const r = await zip.entpacke(datei, ziel, freierName);
+      return { ordner: ziel, anzahl: r.anzahl, neu: eigenerOrdner ? [eigenerOrdner] : r.neu };
+    } catch (e) {
+      if (eigenerOrdner) await fsp.rm(eigenerOrdner, { recursive: true, force: true }).catch(() => {});
+      throw e;
+    }
+  },
   'POST /api/oeffnen': async b => {
     const p = pruefePfad(b.pfad);
     if (WIN) spawn('cmd.exe', b.explorer ? ['/c', 'start', '""', 'explorer.exe', '/select,', p] : ['/c', 'start', '""', p], { detached: true, stdio: 'ignore', windowsVerbatimArguments: false }).unref();
@@ -397,12 +441,22 @@ async function statisch(res, rel) {
 }
 
 const server = http.createServer(async (req, res) => {
+  letzteAnfrage = Date.now();
   try {
     // Schutz: nur dieser Rechner, nur eigene Seite (gegen fremde Webseiten, die localhost ansprechen)
     const host = String(req.headers.host || '').replace(/:\d+$/, '');
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) throw new Fehler(403, 'Nur lokal erreichbar.');
     const url = new URL(req.url, 'http://127.0.0.1');
     if (url.pathname === '/api/datei') return await sendeDatei(req, res, pruefePfad(url.searchParams.get('pfad')));
+    if (url.pathname === '/api/zip-datei') {      // einzelne Datei aus einem ZIP für die Vorschau
+      const name = String(url.searchParams.get('eintrag') || '');
+      const { strom, groesse } = await zip.eintragStrom(pruefePfad(url.searchParams.get('pfad')), name);
+      const kopf = { 'Content-Type': MIME[path.extname(name).toLowerCase()] || 'application/octet-stream', 'Content-Length': groesse, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; media-src 'self'" };
+      if (/\.pdf$/i.test(name)) delete kopf['Content-Security-Policy'];
+      res.writeHead(200, kopf);
+      strom.on('error', () => res.destroy()); return strom.pipe(res);
+    }
     if (url.pathname === '/api/schreiben' && req.method === 'POST') {
       if (req.headers['x-ab'] !== '1') throw new Fehler(403, 'Ungültige Anfrage.');
       const ordner = pruefePfad(url.searchParams.get('ordner')); const name = pruefeName(url.searchParams.get('name'));
@@ -421,15 +475,25 @@ const server = http.createServer(async (req, res) => {
     }
     await statisch(res, url.pathname);
   } catch (e) {
+    if (e instanceof zip.ZipFehler) e = new Fehler(400, e.message);
     if (!(e instanceof Fehler)) console.error(e);
     if (!res.headersSent) sende(res, e.code && typeof e.code === 'number' ? e.code : 500, { fehler: e instanceof Fehler ? e.message : fehlerText(e) });
   }
 });
-server.listen(PORT, '127.0.0.1', () => {
+function starte() { server.listen(PORT, '127.0.0.1'); }
+server.on('listening', () => {
   const adr = `http://127.0.0.1:${PORT}`;
   console.log(`AB-Dateibrowser ${VERSION} – Entwickler: Andreas Beyer\nLäuft: ${adr}\nZum Beenden dieses Fenster schließen.`);
+  try { fs.writeFileSync(path.join(DATEN, 'port.txt'), String(PORT)); } catch (e) {}
   if (!process.argv.includes('--kein-browser')) {
     if (WIN) spawn('cmd.exe', ['/c', 'start', '""', adr], { detached: true, stdio: 'ignore' }).unref();
   }
+  if (AUTO_ENDE) setInterval(() => {               // Programmfenster melden sich alle 20 s; ohne Meldung beenden
+    if (Date.now() - letzteAnfrage > 90e3) { try { fs.unlinkSync(path.join(DATEN, 'port.txt')); } catch (e) {} process.exit(0); }
+  }, 15e3);
 });
-server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist belegt. Läuft der AB-Dateibrowser schon?` : e.message); setTimeout(() => process.exit(1), 800); });
+server.on('error', e => {
+  if (e.code === 'EADDRINUSE' && PORT_SUCHE && PORT < 8110) { PORT++; return setTimeout(starte, 50); }
+  console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist belegt. Läuft der AB-Dateibrowser schon?` : e.message); setTimeout(() => process.exit(1), 800);
+});
+starte();
