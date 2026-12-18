@@ -1,0 +1,22 @@
+AB-Dateibrowser – Entwurf 0.1
+Entwickler: Andreas Beyer
+
+STARTEN
+1. Zip-Datei entpacken, z. B. nach C:\Tools\AB-Dateibrowser
+2. START.bat doppelklicken. Ein schwarzes Fenster öffnet sich, der Browser zeigt http://127.0.0.1:8091
+   (Falls Windows SmartScreen warnt: "Weitere Informationen" -> "Trotzdem ausführen")
+3. Zum Beenden das schwarze Fenster schließen.
+
+Das Programm ist nur auf diesem Rechner erreichbar und schickt keine Daten ins Internet.
+
+WAS DER ENTWURF KANN
+- Bis zu 4 Fenster nebeneinander, Dateien per Ziehen verschieben (Strg = kopieren)
+- Vorschau: PDF, Bilder, Text, Word (docx), Excel (xlsx), Video, Audio
+- Umbenennen (F2), Serienumbenennung mit Muster, Dokumentart, freiem Namen, Datum, Nummer, Suchen/Ersetzen
+- Ordner und Dateien einfärben, mit Symbol und Beschreibung, 10 Vorlagen
+- Löschen in einen eigenen Papierkorb mit Wiederherstellen (daten\papierkorb)
+- Sortieren nach Name, Datum, Typ, Größe; Liste oder Kacheln; Favoriten; Hell/Dunkel
+
+HINWEIS
+Die Farben wirken im Entwurf nur im AB-Dateibrowser, noch nicht im Windows-Explorer.
+Gelöschte Dateien liegen im Papierkorb des AB-Dateibrowsers, nicht im Windows-Papierkorb.

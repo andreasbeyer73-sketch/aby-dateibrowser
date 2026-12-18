@@ -1,0 +1,308 @@
+'use strict';
+/*
+ * AB-Dateibrowser – lokale Explorer-Ausgabe (Entwurf 0.1)
+ * Entwickler: Andreas Beyer
+ *
+ * Start: node server.js   → öffnet http://127.0.0.1:8091
+ * Läuft nur auf dem eigenen Rechner (lauscht ausschließlich auf 127.0.0.1).
+ * Keine npm-Abhängigkeiten. Daten (Farben, Favoriten, Vorlagen, Papierkorb) in daten/.
+ */
+const http = require('http');
+const fs = require('fs');
+const fsp = fs.promises;
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+
+const VERSION = '0.1 (Entwurf)';
+const PORT = parseInt(process.env.AB_PORT || '8091', 10);
+const WIN = process.platform === 'win32';
+const PROGRAMM = path.join(__dirname, 'programm');
+const DATEN = path.join(__dirname, 'daten');
+const META_DATEI = path.join(DATEN, 'meta.json');
+const PK_ORDNER = path.join(DATEN, 'papierkorb');
+const PK_INDEX = path.join(DATEN, 'papierkorb.json');
+fs.mkdirSync(PK_ORDNER, { recursive: true });
+
+class Fehler extends Error { constructor(code, text) { super(text); this.code = code; } }
+
+// ---------- Hilfen ----------
+const leseJson = (d, s) => { try { return JSON.parse(fs.readFileSync(d, 'utf8').replace(/^\uFEFF/, '')); } catch (e) { return s; } };
+async function schreibeJson(d, obj) { const t = d + '.tmp'; await fsp.writeFile(t, JSON.stringify(obj, null, 2), 'utf8'); await fsp.rename(t, d); }
+const schluessel = p => WIN ? p.toLowerCase() : p;
+
+const STANDARD_VORLAGEN = [
+  { name: 'Personal', farbe: '#1E88E5', symbol: '👥' }, { name: 'Verträge', farbe: '#5E35B1', symbol: '📄' },
+  { name: 'Kunden', farbe: '#00897B', symbol: '👤' }, { name: 'Angebote', farbe: '#FB8C00', symbol: '🏷️' },
+  { name: 'Rechnungen', farbe: '#43A047', symbol: '🧮' }, { name: 'Schulungen', farbe: '#FDD835', symbol: '🎓' },
+  { name: 'Sicherheit', farbe: '#E53935', symbol: '🛡️' }, { name: 'Wichtig', farbe: '#D81B60', symbol: '⭐' },
+  { name: 'Erledigt', farbe: '#757575', symbol: '✔' }, { name: 'Archiv', farbe: '#6D4C41', symbol: '📚' }
+];
+const STANDARD_DOKUMENTARTEN = ['Urlaubsantrag', 'Urlaubstag', 'Krankmeldung', 'Stundenzettel', 'Arbeitsvertrag', 'Rechnung', 'Angebot', 'Lieferschein', 'Schriftverkehr', 'Foto', 'Sonstiges'];
+let meta = Object.assign({ farben: {}, favoriten: [], vorlagen: STANDARD_VORLAGEN, dokumentarten: STANDARD_DOKUMENTARTEN, muster: [] }, leseJson(META_DATEI, {}));
+const speichereMeta = () => schreibeJson(META_DATEI, meta);
+let papierkorb = leseJson(PK_INDEX, []);
+const speicherePK = () => schreibeJson(PK_INDEX, papierkorb);
+
+function pruefePfad(p) {
+  if (typeof p !== 'string' || !p.trim()) throw new Fehler(400, 'Kein Pfad angegeben.');
+  const abs = path.resolve(p);
+  if (schluessel(abs).startsWith(schluessel(DATEN))) throw new Fehler(403, 'Dieser Ordner gehört zum Programm.');
+  return abs;
+}
+function pruefeName(n) {
+  n = String(n || '').trim();
+  if (!n || n === '.' || n === '..') throw new Fehler(400, 'Der Name darf nicht leer sein.');
+  if (/[\\/:*?"<>|\x00-\x1f]/.test(n)) throw new Fehler(400, `„${n}“ enthält unzulässige Zeichen (\\ / : * ? " < > |).`);
+  if (WIN && /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(n)) throw new Fehler(400, `„${n}“ ist unter Windows reserviert.`);
+  if (/[. ]$/.test(n)) throw new Fehler(400, 'Der Name darf nicht mit Punkt oder Leerzeichen enden.');
+  return n;
+}
+const existiert = async p => { try { await fsp.lstat(p); return true; } catch (e) { return false; } };
+async function freierName(ordner, name) {
+  let ziel = path.join(ordner, name);
+  if (!await existiert(ziel)) return ziel;
+  const ext = path.extname(name), basis = name.slice(0, name.length - ext.length);
+  for (let i = 2; i < 1000; i++) { ziel = path.join(ordner, `${basis} (${i})${ext}`); if (!await existiert(ziel)) return ziel; }
+  throw new Fehler(409, 'Kein freier Name gefunden.');
+}
+async function verschiebeRoh(von, nach) {
+  try { await fsp.rename(von, nach); }
+  catch (e) {
+    if (e.code !== 'EXDEV') throw e;                       // anderes Laufwerk: kopieren + löschen
+    await fsp.cp(von, nach, { recursive: true, errorOnExist: true, force: false, preserveTimestamps: true });
+    await fsp.rm(von, { recursive: true, force: true });
+  }
+}
+function metaUmziehen(von, nach) {                       // Farben folgen beim Umbenennen/Verschieben
+  const kv = schluessel(von); let geaendert = false;
+  for (const k of Object.keys(meta.farben)) {
+    if (k === kv || k.startsWith(kv + path.sep)) { meta.farben[schluessel(nach) + k.slice(kv.length)] = meta.farben[k]; delete meta.farben[k]; geaendert = true; }
+  }
+  meta.favoriten = meta.favoriten.map(f => schluessel(f.pfad) === kv ? Object.assign({}, f, { pfad: nach }) : f);
+  if (geaendert) speichereMeta();
+}
+const fehlerText = (e, name) => ({ EACCES: 'Keine Berechtigung', EPERM: 'Keine Berechtigung oder Datei ist geöffnet', EBUSY: 'Datei ist in einem anderen Programm geöffnet', ENOENT: 'Nicht mehr vorhanden', EEXIST: 'Name existiert bereits', ENOTEMPTY: 'Ordner ist nicht leer' }[e.code] || e.message) + (name ? `: ${name}` : '');
+
+// ---------- Dateisystem ----------
+async function laufwerke() {
+  const h = os.homedir();
+  const schnell = [
+    { name: 'Desktop', pfad: path.join(h, 'Desktop'), ikon: 'desktop' },
+    { name: 'Downloads', pfad: path.join(h, 'Downloads'), ikon: 'download' },
+    { name: 'Dokumente', pfad: path.join(h, WIN ? 'Documents' : 'Documents'), ikon: 'doku' },
+    { name: 'Bilder', pfad: path.join(h, WIN ? 'Pictures' : 'Pictures'), ikon: 'bild' },
+    { name: 'Benutzerordner', pfad: h, ikon: 'haus' }
+  ].filter(x => fs.existsSync(x.pfad));
+  const lw = [];
+  if (WIN) { for (const b of 'CDEFGHIJKLMNOPQRSTUVWXYZ') { const p = b + ':\\'; try { await fsp.access(p); lw.push({ name: `Laufwerk ${b}:`, pfad: p }); } catch (e) {} } }
+  else lw.push({ name: 'System (/)', pfad: '/' });
+  return { schnell, laufwerke: lw };
+}
+async function liste(ordner, versteckte) {
+  let namen;
+  try { namen = await fsp.readdir(ordner, { withFileTypes: true }); }
+  catch (e) { throw new Fehler(e.code === 'ENOENT' ? 404 : 403, fehlerText(e, ordner)); }
+  const aus = [];
+  await Promise.all(namen.map(async d => {
+    if (!versteckte && (d.name.startsWith('.') || /^(desktop\.ini|thumbs\.db|\$recycle\.bin|system volume information)$/i.test(d.name))) return;
+    const p = path.join(ordner, d.name);
+    try {
+      const st = await fsp.stat(p);
+      const e = { name: d.name, pfad: p, ordner: st.isDirectory(), groesse: st.isDirectory() ? null : st.size, geaendert: st.mtimeMs, erstellt: st.birthtimeMs || st.ctimeMs };
+      const f = meta.farben[schluessel(p)]; if (f) e.farbe = f;
+      aus.push(e);
+    } catch (e) { /* nicht lesbar: auslassen */ }
+  }));
+  return aus;
+}
+async function ordnerInfo(p) {
+  let dateien = 0, ordner = 0, groesse = 0, n = 0; const ende = Date.now() + 1500;
+  async function lauf(d) {
+    let ein; try { ein = await fsp.readdir(d, { withFileTypes: true }); } catch (e) { return; }
+    for (const x of ein) {
+      if (++n > 20000 || Date.now() > ende) return;
+      const q = path.join(d, x.name);
+      if (x.isDirectory()) { ordner++; await lauf(q); } else { dateien++; try { groesse += (await fsp.stat(q)).size; } catch (e) {} }
+    }
+  }
+  await lauf(p);
+  return { dateien, ordner, groesse, unvollstaendig: n > 20000 || Date.now() > ende };
+}
+
+// ---------- Papierkorb (eigener, mit Wiederherstellen) ----------
+async function inPapierkorb(p) {
+  const id = Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+  const st = await fsp.stat(p);
+  const ziel = path.join(PK_ORDNER, id);
+  await verschiebeRoh(p, ziel);
+  papierkorb.push({ id, name: path.basename(p), herkunft: p, ordner: st.isDirectory(), groesse: st.isDirectory() ? null : st.size, geloescht: Date.now() });
+  const f = meta.farben[schluessel(p)]; if (f) { papierkorb[papierkorb.length - 1].farbe = f; delete meta.farben[schluessel(p)]; speichereMeta(); }
+  await speicherePK();
+}
+async function ausPapierkorb(id) {
+  const e = papierkorb.find(x => x.id === id); if (!e) throw new Fehler(404, 'Nicht im Papierkorb.');
+  await fsp.mkdir(path.dirname(e.herkunft), { recursive: true });
+  const ziel = await freierName(path.dirname(e.herkunft), e.name);
+  await verschiebeRoh(path.join(PK_ORDNER, id), ziel);
+  if (e.farbe) { meta.farben[schluessel(ziel)] = e.farbe; speichereMeta(); }
+  papierkorb = papierkorb.filter(x => x.id !== id); await speicherePK();
+  return ziel;
+}
+async function endgueltig(id) {
+  await fsp.rm(path.join(PK_ORDNER, id), { recursive: true, force: true });
+  papierkorb = papierkorb.filter(x => x.id !== id); await speicherePK();
+}
+
+// ---------- API ----------
+const api = {
+  'GET /api/ich': async () => ({ version: VERSION, windows: WIN, trenner: path.sep, home: os.homedir(), demo: false }),
+  'GET /api/orte': async () => Object.assign(await laufwerke(), { favoriten: meta.favoriten }),
+  'GET /api/liste': async q => { const p = pruefePfad(q.get('pfad')); return { pfad: p, eltern: path.dirname(p) === p ? null : path.dirname(p), eintraege: await liste(p, q.get('versteckte') === '1') }; },
+  'GET /api/info': async q => ordnerInfo(pruefePfad(q.get('pfad'))),
+  'GET /api/meta': async () => ({ vorlagen: meta.vorlagen, dokumentarten: meta.dokumentarten, muster: meta.muster }),
+  'POST /api/meta': async b => {
+    if (Array.isArray(b.vorlagen)) meta.vorlagen = b.vorlagen.slice(0, 60);
+    if (Array.isArray(b.dokumentarten)) meta.dokumentarten = b.dokumentarten.map(String).filter(Boolean).slice(0, 200);
+    if (Array.isArray(b.muster)) meta.muster = b.muster.slice(0, 40);
+    if (Array.isArray(b.favoriten)) meta.favoriten = b.favoriten.filter(f => f && f.pfad).slice(0, 60);
+    await speichereMeta(); return { ok: true };
+  },
+  'POST /api/umbenennen': async b => {
+    // b.aenderungen: [{pfad, neu}] – zweistufig, damit auch Tausch (a↔b) klappt
+    const liste = (b.aenderungen || []).map(a => ({ von: pruefePfad(a.pfad), name: pruefeName(a.neu) })).filter(a => path.basename(a.von) !== a.name);
+    const ziele = new Set(); const fehler = []; const ok = [];
+    for (const a of liste) {
+      a.nach = path.join(path.dirname(a.von), a.name);
+      if (ziele.has(schluessel(a.nach))) { fehler.push(`Doppelter Name: ${a.name}`); a.skip = true; continue; }
+      ziele.add(schluessel(a.nach));
+    }
+    const quellen = new Set(liste.map(a => schluessel(a.von)));
+    for (const a of liste) {
+      if (a.skip) continue;
+      const nurGross = schluessel(a.von) === schluessel(a.nach);
+      if (!nurGross && !quellen.has(schluessel(a.nach)) && await existiert(a.nach)) { fehler.push(`Existiert bereits: ${a.name}`); a.skip = true; continue; }
+      a.tmp = a.von + '.~ab' + crypto.randomBytes(3).toString('hex');
+      try { await fsp.rename(a.von, a.tmp); } catch (e) { fehler.push(fehlerText(e, path.basename(a.von))); a.skip = true; }
+    }
+    for (const a of liste) {
+      if (a.skip) continue;
+      try { await fsp.rename(a.tmp, a.nach); metaUmziehen(a.von, a.nach); ok.push(a.nach); }
+      catch (e) { fehler.push(fehlerText(e, a.name)); try { await fsp.rename(a.tmp, a.von); } catch (x) {} }
+    }
+    return { ok: ok.length, fehler };
+  },
+  'POST /api/verschieben': async b => {
+    const ziel = pruefePfad(b.ziel); const fehler = []; let ok = 0;
+    for (const q of b.quellen || []) {
+      try {
+        const von = pruefePfad(q);
+        if (schluessel(ziel) === schluessel(von) || schluessel(ziel).startsWith(schluessel(von) + path.sep)) throw new Fehler(400, `Ordner kann nicht in sich selbst: ${path.basename(von)}`);
+        if (!b.kopieren && schluessel(path.dirname(von)) === schluessel(ziel)) continue;
+        const nach = await freierName(ziel, path.basename(von));
+        if (b.kopieren) await fsp.cp(von, nach, { recursive: true, errorOnExist: true, force: false, preserveTimestamps: true });
+        else { await verschiebeRoh(von, nach); metaUmziehen(von, nach); }
+        ok++;
+      } catch (e) { fehler.push(e instanceof Fehler ? e.message : fehlerText(e, path.basename(q))); }
+    }
+    return { ok, fehler };
+  },
+  'POST /api/ordner-neu': async b => { const o = pruefePfad(b.pfad); const z = await freierName(o, pruefeName(b.name || 'Neuer Ordner')); await fsp.mkdir(z); return { pfad: z }; },
+  'POST /api/datei-neu': async b => { const o = pruefePfad(b.pfad); const z = await freierName(o, pruefeName(b.name || 'Neues Textdokument.txt')); await fsp.writeFile(z, ''); return { pfad: z }; },
+  'POST /api/loeschen': async b => {
+    const fehler = []; let ok = 0;
+    for (const q of b.pfade || []) {
+      try { const p = pruefePfad(q); if (b.endgueltig) await fsp.rm(p, { recursive: true }); else await inPapierkorb(p); ok++; }
+      catch (e) { fehler.push(e instanceof Fehler ? e.message : fehlerText(e, path.basename(q))); }
+    }
+    return { ok, fehler };
+  },
+  'POST /api/farbe': async b => {
+    for (const q of b.pfade || []) {
+      const k = schluessel(pruefePfad(q));
+      if (!b.farbe) delete meta.farben[k];
+      else meta.farben[k] = { farbe: String(b.farbe).slice(0, 9), symbol: String(b.symbol || '').slice(0, 8), notiz: String(b.notiz || '').slice(0, 300) };
+    }
+    await speichereMeta();
+    // Hinweis: Das Einfärben im Windows-Explorer (desktop.ini + .ico) folgt in der nächsten Stufe über ein kleines Hilfsprogramm.
+    return { ok: true };
+  },
+  'GET /api/papierkorb': async () => ({ eintraege: papierkorb.slice().sort((a, b) => b.geloescht - a.geloescht) }),
+  'POST /api/papierkorb/wiederherstellen': async b => { const r = []; for (const id of b.ids || []) r.push(await ausPapierkorb(id)); return { pfade: r }; },
+  'POST /api/papierkorb/endgueltig': async b => { for (const id of b.ids || []) await endgueltig(id); return { ok: true }; },
+  'POST /api/oeffnen': async b => {
+    const p = pruefePfad(b.pfad);
+    if (WIN) spawn('cmd.exe', b.explorer ? ['/c', 'start', '""', 'explorer.exe', '/select,', p] : ['/c', 'start', '""', p], { detached: true, stdio: 'ignore', windowsVerbatimArguments: false }).unref();
+    else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [b.explorer ? path.dirname(p) : p], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+    return { ok: true };
+  }
+};
+
+// ---------- HTTP ----------
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.pdf': 'application/pdf', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif', '.bmp': 'image/bmp', '.webp': 'image/webp', '.avif': 'image/avif', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.txt': 'text/plain; charset=utf-8'
+};
+function sende(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
+function leseBody(req) {
+  return new Promise((ok, nein) => {
+    let d = ''; req.setEncoding('utf8');
+    req.on('data', c => { d += c; if (d.length > 2e6) { nein(new Fehler(413, 'Anfrage zu groß.')); req.destroy(); } });
+    req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch (e) { nein(new Fehler(400, 'Ungültige Anfrage.')); } });
+  });
+}
+async function sendeDatei(req, res, abs) {
+  const st = await fsp.stat(abs);
+  if (st.isDirectory()) throw new Fehler(400, 'Das ist ein Ordner.');
+  const ext = path.extname(abs).toLowerCase();
+  const kopf = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff',
+    'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(path.basename(abs))}`, 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; media-src 'self'" };
+  if (ext === '.pdf') delete kopf['Content-Security-Policy'];        // PDF-Anzeige des Browsers braucht das
+  const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (r && (r[1] || r[2])) {
+    let a = r[1] ? +r[1] : st.size - +r[2], e = r[1] && r[2] ? +r[2] : st.size - 1;
+    if (a < 0) a = 0; if (e >= st.size) e = st.size - 1;
+    if (a > e) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+    kopf['Content-Range'] = `bytes ${a}-${e}/${st.size}`; kopf['Content-Length'] = e - a + 1; res.writeHead(206, kopf);
+    return fs.createReadStream(abs, { start: a, end: e }).pipe(res);
+  }
+  kopf['Content-Length'] = st.size; res.writeHead(200, kopf); fs.createReadStream(abs).pipe(res);
+}
+async function statisch(res, rel) {
+  if (rel === '/' || rel === '') rel = '/index.html';
+  const abs = path.resolve(PROGRAMM, '.' + decodeURIComponent(rel));
+  if (!abs.startsWith(PROGRAMM + path.sep)) throw new Fehler(404, 'Nicht gefunden.');
+  let inhalt; try { inhalt = await fsp.readFile(abs); } catch (e) { throw new Fehler(404, 'Nicht gefunden.'); }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(abs).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); res.end(inhalt);
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    // Schutz: nur dieser Rechner, nur eigene Seite (gegen fremde Webseiten, die localhost ansprechen)
+    const host = String(req.headers.host || '').replace(/:\d+$/, '');
+    if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) throw new Fehler(403, 'Nur lokal erreichbar.');
+    const url = new URL(req.url, 'http://127.0.0.1');
+    if (url.pathname === '/api/datei') return await sendeDatei(req, res, pruefePfad(url.searchParams.get('pfad')));
+    if (url.pathname.startsWith('/api/')) {
+      if (req.method !== 'GET' && req.headers['x-ab'] !== '1') throw new Fehler(403, 'Ungültige Anfrage.');
+      const f = api[`${req.method} ${url.pathname}`]; if (!f) throw new Fehler(404, 'Unbekannte Funktion.');
+      const arg = req.method === 'GET' ? url.searchParams : await leseBody(req);
+      return sende(res, 200, await f(arg));
+    }
+    await statisch(res, url.pathname);
+  } catch (e) {
+    if (!(e instanceof Fehler)) console.error(e);
+    if (!res.headersSent) sende(res, e.code && typeof e.code === 'number' ? e.code : 500, { fehler: e instanceof Fehler ? e.message : fehlerText(e) });
+  }
+});
+server.listen(PORT, '127.0.0.1', () => {
+  const adr = `http://127.0.0.1:${PORT}`;
+  console.log(`AB-Dateibrowser ${VERSION} – Entwickler: Andreas Beyer\nLäuft: ${adr}\nZum Beenden dieses Fenster schließen.`);
+  if (!process.argv.includes('--kein-browser')) {
+    if (WIN) spawn('cmd.exe', ['/c', 'start', '""', adr], { detached: true, stdio: 'ignore' }).unref();
+  }
+});
+server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist belegt. Läuft der AB-Dateibrowser schon?` : e.message); setTimeout(() => process.exit(1), 800); });

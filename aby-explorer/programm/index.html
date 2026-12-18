@@ -1,0 +1,1217 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AB-Dateibrowser</title>
+<meta name="claude:search" content="Entwurf eines lokalen Datei-Explorers mit mehreren Fenstern nebeneinander, Vorschau von PDFs, Bildern und Texten, Serienumbenennung mit Dokumentarten und farbig markierten Ordnern. Läuft hier mit Beispieldaten; Dateien lassen sich zwischen den Fenstern ziehen, umbenennen, einfärben und löschen. Ähnlich wie der Windows-Explorer oder ein Zwei-Fenster-Dateimanager.">
+<link rel="icon" href="explorer.ico">
+<style>
+:root{
+  --bg:#eceff4; --panel:#fff; --panel2:#f7f8fa; --line:#e4e7ec; --line2:#d0d5dd; --text:#1a202c; --muted:#667085;
+  --accent:#4f46e5; --accent-weak:#eef0ff; --sel:#e3e6ff; --hover:#f2f4f7; --danger:#d92d20; --ok:#079455; --warn:#dc6803;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08); --shadow-lg:0 16px 40px -8px rgba(16,24,40,.28); --radius:12px; --input:#fff;
+  --zeile:30px;
+}
+:root[data-theme="dark"]{
+  --bg:#0f1218; --panel:#181c24; --panel2:#1f2430; --line:#2a303c; --line2:#3a4250; --text:#e6e9ef; --muted:#98a2b3;
+  --accent:#818cf8; --accent-weak:#262a45; --sel:#2b3056; --hover:#222835; --danger:#f97066; --ok:#47cd89; --warn:#fdb022;
+  --shadow:0 1px 2px rgba(0,0,0,.4); --shadow-lg:0 16px 40px -8px rgba(0,0,0,.7); --input:#11151c;
+}
+:root[data-dichte="gross"]{--zeile:38px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;color:var(--text);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 10px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button:hover{background:var(--hover)}
+button:disabled{opacity:.4;cursor:default}
+button.primaer{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+:root[data-theme="dark"] button.primaer{color:#111}
+button.gefahr{color:var(--danger)}
+button.flach{border-color:transparent;background:transparent}
+button.flach:hover{background:var(--hover)}
+button.an{background:var(--accent-weak);border-color:var(--accent);color:var(--accent)}
+input[type=text],input[type=number],input[type=search],select,textarea{border:1px solid var(--line2);border-radius:8px;padding:6px 9px;background:var(--input);min-width:0}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--accent-weak);border-color:var(--accent)}
+svg.i{width:17px;height:17px;flex:none}
+kbd{font:11px Consolas,monospace;background:var(--panel2);border:1px solid var(--line2);border-radius:4px;padding:0 4px}
+
+/* Kopf */
+header{display:flex;align-items:center;gap:10px;padding:9px 12px 0}
+.marke{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;white-space:nowrap;cursor:pointer;border-radius:10px;padding:2px 8px 2px 2px}
+.marke:hover{background:var(--hover)}
+.marke .logo{width:34px;height:34px;border-radius:9px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;box-shadow:var(--shadow)}
+.marke .logo img{width:24px}
+.marke small{display:block;font-weight:500;color:var(--muted);font-size:11px;margin-top:-2px}
+:root[data-theme="dark"] img.logo-bild{filter:invert(1)}
+header .mitte{flex:1}
+header .rechts{display:flex;gap:6px;align-items:center}
+.demo-hinweis{font-size:12px;background:#fff4e5;color:#93370d;border:1px solid #fedf89;border-radius:20px;padding:3px 10px}
+:root[data-theme="dark"] .demo-hinweis{background:#3a2a12;color:#fdb022;border-color:#5a3d10}
+
+/* Arbeitsfläche */
+main{flex:1;display:grid;grid-template-columns:var(--seite,220px) 8px minmax(0,1fr) 8px var(--vorschau,360px);min-height:0;padding:9px 12px 12px}
+body.ohneVorschau main{grid-template-columns:var(--seite,220px) 8px minmax(0,1fr)}
+body.ohneVorschau #vorschau,body.ohneVorschau .trenner.v{display:none}
+section.karte{min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--line);overflow:hidden}
+.trenner{cursor:col-resize;position:relative}
+.trenner::after{content:"";position:absolute;left:3px;top:50%;width:2px;height:36px;margin-top:-18px;border-radius:2px;background:var(--line2)}
+.trenner:hover::after{background:var(--accent);height:70px;margin-top:-35px}
+body.ziehen{cursor:col-resize;user-select:none}
+body.ziehen iframe{pointer-events:none}
+.scroll{overflow:auto;flex:1;min-height:0}
+
+/* Seitenleiste */
+#seite .scroll{padding:8px 6px}
+.gruppe{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:10px 8px 4px;display:flex;align-items:center}
+.gruppe:first-child{padding-top:2px}
+.ort{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;cursor:pointer;user-select:none;white-space:nowrap;overflow:hidden}
+.ort span{overflow:hidden;text-overflow:ellipsis}
+.ort:hover{background:var(--hover)}
+.ort.drop{outline:2px dashed var(--accent);background:var(--accent-weak)}
+.ort svg{flex:none}
+.ort .zahl{margin-left:auto;font-size:11px;color:var(--muted)}
+.signatur{border-top:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:9px;font-size:11px;color:var(--muted);cursor:pointer}
+.signatur img{width:30px;opacity:.75}
+.signatur:hover img{opacity:1}
+.signatur b{color:var(--text);font-weight:600;display:block;font-size:12px}
+
+/* Fenster */
+#fenster{display:grid;gap:8px;min-height:0;min-width:0;grid-auto-rows:minmax(0,1fr)}
+.pane{min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--line);overflow:hidden;outline:2px solid transparent;transition:outline-color .12s}
+.pane.aktiv{outline-color:var(--accent)}
+.leiste{display:flex;align-items:center;gap:3px;padding:6px 6px;border-bottom:1px solid var(--line)}
+.leiste button{padding:5px 6px}
+.nr{font-size:11px;font-weight:700;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-right:2px}
+.pane.aktiv .nr{background:var(--accent);color:#fff;border-color:var(--accent)}
+.adresse{flex:1;min-width:0;display:flex;align-items:center;gap:1px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;background:var(--panel2);overflow:hidden;cursor:text;height:32px}
+.adresse a{color:var(--text);text-decoration:none;padding:2px 5px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.adresse a:hover{background:var(--hover);color:var(--accent)}
+.adresse a.drop{outline:2px dashed var(--accent)}
+.adresse .sep{color:var(--muted);font-size:11px}
+.adresse input{border:0;background:transparent;width:100%;padding:0 4px;outline:none!important}
+.werkzeuge{display:flex;align-items:center;gap:4px;padding:5px 6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.werkzeuge button{padding:4px 8px;font-size:13px}
+.werkzeuge .filter{margin-left:auto;width:150px;padding:4px 8px;font-size:13px}
+.werkzeuge .sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+.kopfzeile{display:grid;grid-template-columns:minmax(0,1fr) 130px 100px 80px;gap:8px;padding:5px 12px 5px 40px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);background:var(--panel2);user-select:none}
+.kopfzeile span{cursor:pointer;white-space:nowrap;overflow:hidden}
+.kopfzeile span:hover{color:var(--text)}
+.kopfzeile span.s{color:var(--accent);font-weight:600}
+.kopfzeile span:nth-child(4){text-align:right}
+.liste{padding:3px 4px 40px;outline:none;position:relative;min-height:100%}
+.liste.drop{background:var(--accent-weak)}
+.zeile{display:grid;grid-template-columns:24px minmax(0,1fr) 130px 100px 80px;gap:8px;align-items:center;height:var(--zeile);padding:0 8px;border-radius:7px;cursor:default;user-select:none;border:1px solid transparent;position:relative}
+.zeile:hover{background:var(--hover)}
+.zeile.gew{background:var(--sel)}
+.zeile.fokus{border-color:var(--accent)}
+.zeile.drop{outline:2px dashed var(--accent);background:var(--accent-weak)}
+.zeile.ausgeschnitten{opacity:.5}
+.zeile .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zeile .kl{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zeile .kl.r{text-align:right}
+.zeile .ik{width:22px;height:22px;display:block}
+.zeile .punkt{position:absolute;left:2px;top:6px;bottom:6px;width:3px;border-radius:3px}
+.zeile input.umb{width:100%;padding:2px 6px;height:24px}
+.pane.schmal .kopfzeile{grid-template-columns:minmax(0,1fr) 100px;}
+.pane.schmal .kopfzeile span:nth-child(3),.pane.schmal .kopfzeile span:nth-child(4),.pane.schmal .zeile .typ,.pane.schmal .zeile .gr{display:none}
+.pane.schmal .zeile{grid-template-columns:24px minmax(0,1fr) 100px}
+/* Kacheln */
+.liste.kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--kachel,120px),1fr));gap:6px;padding:8px 8px 40px;align-content:start}
+.kachel{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:10px;border:1px solid transparent;user-select:none;position:relative;text-align:center}
+.kachel:hover{background:var(--hover)}
+.kachel.gew{background:var(--sel)}
+.kachel.fokus{border-color:var(--accent)}
+.kachel.drop{outline:2px dashed var(--accent)}
+.kachel .bild{width:100%;aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;border-radius:6px}
+.kachel .bild img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.18);background:#fff}
+.kachel .bild svg{width:78%;height:78%}
+.kachel .nm{font-size:12px;line-height:1.25;max-height:2.5em;overflow:hidden;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.kachel .punkt{position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px var(--panel)}
+.status{display:flex;gap:10px;padding:4px 10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);background:var(--panel2)}
+.status .r{margin-left:auto}
+.leer{padding:40px 20px;text-align:center;color:var(--muted)}
+.lade{padding:30px;text-align:center;color:var(--muted)}
+
+/* Vorschau */
+#vorschau .kopf{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;min-height:46px}
+#vorschau .kopf .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#vInhalt{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel2)}
+#vInhalt iframe{border:0;flex:1;width:100%;background:#fff}
+#vInhalt .bildbox{flex:1;display:grid;place-items:center;padding:12px;min-height:0;overflow:auto}
+#vInhalt .bildbox img{max-width:100%;max-height:100%;object-fit:contain;box-shadow:var(--shadow-lg);border-radius:4px;background:#fff}
+#vInhalt pre{margin:0;padding:12px;white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 Consolas,monospace;flex:1;overflow:auto;background:var(--panel)}
+#vInhalt .seite{background:#fff;color:#222;margin:12px;padding:28px 30px;border-radius:4px;box-shadow:var(--shadow-lg);overflow:auto;font-size:13px}
+#vInhalt .seite table{border-collapse:collapse;font-size:12px}
+#vInhalt .seite td,#vInhalt .seite th{border:1px solid #ddd;padding:3px 6px}
+#vInhalt .nichts{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);padding:20px;text-align:center}
+#vInhalt .nichts svg.gross{width:110px;height:110px}
+#vInhalt video,#vInhalt audio{width:100%;max-height:100%}
+.details{padding:8px 12px;font-size:12px;border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+.details dt{color:var(--muted)}
+.details dd{margin:0;word-break:break-all}
+.vknoepfe{display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+
+/* Kontextmenü */
+.menue{position:fixed;z-index:200;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-lg);padding:5px;min-width:230px;font-size:13px}
+.menue .p{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;position:relative}
+.menue .p:hover,.menue .p.offen{background:var(--hover)}
+.menue .p.aus{opacity:.4;pointer-events:none}
+.menue .p .k{margin-left:auto;color:var(--muted);font-size:11px;padding-left:18px}
+.menue .p.gefahr{color:var(--danger)}
+.menue hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.menue .ik{width:18px;height:18px;flex:none;display:grid;place-items:center}
+
+/* Dialoge */
+.dlg-hg{position:fixed;inset:0;background:rgba(16,24,40,.45);display:grid;place-items:center;z-index:100;padding:16px}
+.dlg{background:var(--panel);border-radius:14px;box-shadow:var(--shadow-lg);width:min(760px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;border:1px solid var(--line)}
+.dlg.breit{width:min(980px,100%)}
+.dlg.klein{width:min(440px,100%)}
+.dlg h2{margin:0;font-size:17px;padding:16px 18px 10px;display:flex;align-items:center;gap:8px}
+.dlg .inhalt{padding:4px 18px 12px;overflow:auto}
+.dlg .fuss{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.dlg .fuss .links{margin-right:auto;font-size:12px;color:var(--muted)}
+.feld{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.feld>label{font-size:12px;font-weight:600;color:var(--muted)}
+.reihe{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.reihe .feld{flex:1;min-width:120px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1px solid var(--line2);background:var(--panel2);border-radius:20px;padding:3px 10px;font-size:12px;cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.an{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip code{font-size:11px}
+table.vs{width:100%;border-collapse:collapse;font-size:12.5px}
+table.vs td,table.vs th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px}
+table.vs th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--panel)}
+table.vs tr.gleich td{color:var(--muted)}
+table.vs tr.konflikt td.neu{color:var(--danger);font-weight:600}
+table.vs td.neu{color:var(--ok)}
+.vsbox{max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.palette{display:grid;grid-template-columns:repeat(12,1fr);gap:5px}
+.palette button{aspect-ratio:1;border-radius:7px;padding:0;border:2px solid transparent}
+.palette button.an{border-color:var(--text);box-shadow:0 0 0 2px var(--panel) inset}
+.farbvorschau{display:flex;gap:16px;align-items:flex-end;padding:12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}
+.farbvorschau .dunkel{background:#202020;padding:6px;border-radius:8px;display:flex;gap:8px;align-items:flex-end}
+.symbole{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px}
+.symbole button{padding:4px;font-size:18px;justify-content:center;height:34px}
+.symbole button.an{background:var(--accent-weak);border-color:var(--accent)}
+.vorlagen{display:flex;flex-wrap:wrap;gap:6px}
+.vorlagen button{padding:4px 9px 4px 5px;font-size:12.5px}
+.vorlagen svg{width:24px;height:24px}
+.ueber{text-align:center;padding:10px 10px 4px}
+.ueber img{width:200px;margin:6px auto 14px;display:block}
+.ueber p{margin:4px 0;color:var(--muted)}
+.ueber b{color:var(--text)}
+.hilfe-tab td{padding:3px 10px 3px 0;font-size:13px}
+
+/* Meldungen */
+#meldungen{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:300;align-items:center}
+.meldung{background:#1d2433;color:#fff;padding:9px 14px;border-radius:10px;box-shadow:var(--shadow-lg);font-size:13px;max-width:560px;display:flex;gap:10px;align-items:center}
+.meldung.fehler{background:#b42318}
+.meldung button{background:transparent;color:#fff;border-color:rgba(255,255,255,.35);padding:2px 8px;font-size:12px}
+.zieh-info{position:fixed;z-index:400;pointer-events:none;background:var(--accent);color:#fff;font-size:12px;padding:3px 8px;border-radius:6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="marke" id="markeKnopf" title="Über den AB-Dateibrowser">
+    <div class="logo"><img class="logo-bild" src="logo-ab-zeichen.png" alt="AB"></div>
+    <div>AB-Dateibrowser<small>Explorer · Entwurf</small></div>
+  </div>
+  <span class="demo-hinweis" id="demoHinweis" hidden>Vorschau mit Beispieldaten – Änderungen wirken nur hier</span>
+  <div class="mitte"></div>
+  <div class="rechts">
+    <button id="knNeuesFenster" title="Weiteres Fenster nebeneinander öffnen (Strg+T)"></button>
+    <button id="knVorschau" class="an" title="Vorschau ein-/ausblenden (Strg+P)"></button>
+    <button id="knPapierkorb" title="Papierkorb"></button>
+    <button id="knTheme" class="flach" title="Hell/Dunkel"></button>
+    <button id="knHilfe" class="flach" title="Tastenkürzel und Hilfe (F1)"></button>
+  </div>
+</header>
+<main>
+  <section class="karte" id="seite">
+    <div class="scroll" id="orte"></div>
+    <div class="signatur" id="signatur" title="Über den AB-Dateibrowser"><img class="logo-bild" src="logo-ab-zeichen.png" alt=""><div><b>AB-Dateibrowser</b>Entwickelt von Andreas Beyer</div></div>
+  </section>
+  <div class="trenner" data-var="--seite" data-min="160" data-max="420"></div>
+  <div id="fenster"></div>
+  <div class="trenner v" data-var="--vorschau" data-min="240" data-max="1100" data-rechts="1"></div>
+  <section class="karte" id="vorschau">
+    <div class="kopf"><span class="t" id="vTitel">Vorschau</span><button class="flach" id="vGroesser" title="Vorschau breiter"></button></div>
+    <div id="vInhalt"><div class="nichts">Datei anklicken, um sie hier zu sehen.</div></div>
+    <dl class="details" id="vDetails" hidden></dl>
+    <div class="vknoepfe" id="vKnoepfe" hidden></div>
+  </section>
+</main>
+<div id="meldungen"></div>
+<input type="color" id="farbwahl" hidden>
+
+<script>
+'use strict';
+// =====================================================================
+//  AB-Dateibrowser – lokale Explorer-Ausgabe · Entwickler: Andreas Beyer
+// =====================================================================
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+// ---------- Symbole ----------
+const P = {
+  zurueck: '<path d="M15 18l-6-6 6-6"/>', vor: '<path d="M9 18l6-6-6-6"/>', hoch: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  neuOrdner: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6M9 14h6"/>',
+  aktual: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>', liste: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  kacheln: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>', plus: '<path d="M12 5v14M5 12h14"/>', fensterNeu: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
+  auge: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', korb: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  mond: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>', hilfe: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+  stift: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', serie: '<path d="M4 6h10M4 12h7M4 18h10"/><path d="M17 8l3 3-3 3M20 11h-7"/>',
+  farbe: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7H16a6 6 0 0 0 6-6C22 6 17.5 2 12 2z"/>',
+  kopie: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>', schere: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>',
+  einf: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+  oeffnen: '<path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>', stern: '<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+  haus: '<path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/>', desktop: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>', doku: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+  bild: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>', platte: '<rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 17h.01M10 17h.01M4 13l3-9h10l3 9"/>',
+  datei: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>', sort: '<path d="M3 6h18M6 12h12M10 18h4"/>',
+  breiter: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  pfeilR: '<path d="M5 12h14M13 6l6 6-6 6"/>', zurueckholen: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>'
+};
+const ikon = (n, extra = '') => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${P[n] || ''}</svg>`;
+
+// ---------- Ordnerbild (Geometrie wie OrdnerFarbe: 256×256) ----------
+const hexRgb = x => { const m = /^#?([0-9a-f]{6})$/i.exec(x || ''); const n = m ? parseInt(m[1], 16) : 0xF4C542; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const rgbHex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+const misch = (c, z, t) => { const a = hexRgb(c), b = hexRgb(z); return rgbHex(a.map((v, i) => v + (b[i] - v) * t)); };
+const hell = c => { const [r, g, b] = hexRgb(c); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+let svgZaehler = 0;
+function ordnerSvg(farbe = '#F4C542', symbol = '', groesse = 64) {
+  const id = 'og' + (++svgZaehler);
+  const rueck = misch(farbe, '#000000', .28), oben = misch(farbe, '#ffffff', .18), licht = misch(farbe, '#ffffff', .55);
+  const symFarbe = hell(farbe) > .66 ? 'rgba(33,33,33,.92)' : '#fff';
+  const istText = symbol && /^[\p{L}\p{N}]{1,4}$/u.test(symbol);
+  const fs = istText ? (symbol.length <= 2 ? 86 : symbol.length === 3 ? 66 : 52) : 84;
+  const sym = symbol && groesse >= 24 ? `<text x="128" y="148" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="${istText ? 800 : 400}" fill="${symFarbe}" font-family="Segoe UI Emoji,Segoe UI Symbol,Segoe UI,Apple Color Emoji,Noto Color Emoji,sans-serif" ${hell(farbe) <= .66 && groesse >= 48 ? 'style="filter:drop-shadow(0 2px 0 rgba(0,0,0,.27))"' : ''}>${esc(symbol)}</text>` : '';
+  return `<svg viewBox="0 0 256 256" width="${groesse}" height="${groesse}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${oben}"/><stop offset="1" stop-color="${farbe}"/></linearGradient></defs>
+<rect x="16" y="50" width="224" height="164" rx="14" fill="${rueck}"/><rect x="16" y="34" width="96" height="40" rx="12" fill="${rueck}"/>
+<rect x="16" y="76" width="224" height="138" rx="14" fill="url(#${id})"/>${groesse >= 32 ? `<line x1="30" y1="78.5" x2="226" y2="78.5" stroke="${licht}" stroke-opacity=".59" stroke-width="3"/>` : ''}${sym}</svg>`;
+}
+const TYPEN = {
+  pdf: ['PDF', '#E53935'], doc: ['Word', '#1E88E5'], docx: ['Word', '#1E88E5'], odt: ['Text', '#1E88E5'], rtf: ['Text', '#1E88E5'],
+  xls: ['Excel', '#43A047'], xlsx: ['Excel', '#43A047'], csv: ['CSV', '#43A047'], ods: ['Tabelle', '#43A047'],
+  ppt: ['PowerPoint', '#F4511E'], pptx: ['PowerPoint', '#F4511E'],
+  jpg: ['Bild', '#8E24AA'], jpeg: ['Bild', '#8E24AA'], png: ['Bild', '#8E24AA'], gif: ['Bild', '#8E24AA'], webp: ['Bild', '#8E24AA'], bmp: ['Bild', '#8E24AA'], svg: ['Grafik', '#8E24AA'], heic: ['Bild', '#8E24AA'], tif: ['Bild', '#8E24AA'], tiff: ['Bild', '#8E24AA'],
+  mp4: ['Video', '#3949AB'], mov: ['Video', '#3949AB'], webm: ['Video', '#3949AB'], avi: ['Video', '#3949AB'], mkv: ['Video', '#3949AB'],
+  mp3: ['Audio', '#D81B60'], wav: ['Audio', '#D81B60'], m4a: ['Audio', '#D81B60'], ogg: ['Audio', '#D81B60'],
+  txt: ['Text', '#757575'], md: ['Text', '#757575'], log: ['Protokoll', '#757575'], ini: ['Einstellung', '#757575'], json: ['Daten', '#546E7A'], xml: ['Daten', '#546E7A'], html: ['Webseite', '#00897B'],
+  zip: ['Archiv', '#6D4C41'], rar: ['Archiv', '#6D4C41'], '7z': ['Archiv', '#6D4C41'], exe: ['Programm', '#37474F'], msi: ['Installation', '#37474F'], lnk: ['Verknüpfung', '#546E7A'], eml: ['E-Mail', '#039BE5'], msg: ['E-Mail', '#039BE5']
+};
+const endung = n => { const i = n.lastIndexOf('.'); return i > 0 ? n.slice(i + 1).toLowerCase() : ''; };
+const typName = e => e.ordner ? 'Ordner' : (TYPEN[endung(e.name)] || [endung(e.name).toUpperCase() ? endung(e.name).toUpperCase() + '-Datei' : 'Datei'])[0];
+function dateiSvg(name, groesse = 64) {
+  const x = endung(name); const [, f] = TYPEN[x] || ['', '#90A4AE']; const t = (x || '?').toUpperCase().slice(0, 4);
+  if (groesse < 40) return `<svg viewBox="0 0 256 256" width="${groesse}" height="${groesse}"><path d="M64 12h92l64 64v148a20 20 0 0 1-20 20H64a20 20 0 0 1-20-20V32a20 20 0 0 1 20-20z" fill="${f}"/><path d="M156 12v44a20 20 0 0 0 20 20h44" fill="${misch(f, '#ffffff', .45)}"/><path d="M84 140h88M84 180h64" stroke="#fff" stroke-opacity=".85" stroke-width="18" stroke-linecap="round"/></svg>`;
+  return `<svg viewBox="0 0 256 256" width="${groesse}" height="${groesse}"><path d="M60 16h96l60 60v148a16 16 0 0 1-16 16H60a16 16 0 0 1-16-16V32a16 16 0 0 1 16-16z" fill="#fff" stroke="#d0d5dd" stroke-width="6"/><path d="M156 16v44a16 16 0 0 0 16 16h44" fill="#eef0f3" stroke="#d0d5dd" stroke-width="6"/>
+<rect x="28" y="132" width="${t.length > 3 ? 172 : 140}" height="72" rx="12" fill="${f}"/>${groesse >= 24 ? `<text x="${28 + (t.length > 3 ? 86 : 70)}" y="170" text-anchor="middle" dominant-baseline="central" font-size="${t.length > 3 ? 46 : 52}" font-weight="800" fill="#fff" font-family="Segoe UI,sans-serif">${esc(t)}</text>` : ''}</svg>`;
+}
+const istBild = n => /\.(jpe?g|png|gif|webp|bmp|svg|avif)$/i.test(n);
+
+// ---------- Formate ----------
+const fGroesse = b => b == null ? '' : b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0).replace('.', ',') + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : (b / 1073741824).toFixed(2).replace('.', ',') + ' GB';
+const fDatum = ms => { if (!ms) return ''; const d = new Date(ms); return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); };
+const iso = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+// =====================================================================
+//  Verbindung zum Programm (oder Beispieldaten, wenn kein Server da ist)
+// =====================================================================
+let DEMO = false, SEP = '\\', INFO = {};
+async function api(methode, url, body) {
+  if (DEMO) return Demo.anfrage(methode, url, body);
+  const r = await fetch(url, { method: methode, headers: body ? { 'Content-Type': 'application/json', 'X-AB': '1' } : { 'X-AB': '1' }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({ fehler: 'Keine Antwort vom Programm.' }));
+  if (!r.ok) throw new Error(d.fehler || 'Fehler ' + r.status);
+  return d;
+}
+const get = (url, q = {}) => api('GET', url + '?' + new URLSearchParams(q));
+const post = (url, b) => api('POST', url, b || {});
+const dateiUrl = p => DEMO ? Demo.url(p) : 'api/datei?pfad=' + encodeURIComponent(p);
+const basename = p => { const t = p.replace(/[\\/]+$/, ''); const i = Math.max(t.lastIndexOf('\\'), t.lastIndexOf('/')); return i >= 0 ? t.slice(i + 1) || p : t; };
+const dirname = p => { const t = p.replace(/[\\/]+$/, ''); const i = Math.max(t.lastIndexOf('\\'), t.lastIndexOf('/')); if (i < 0) return null; const d = t.slice(0, i); return (d === '' ? '/' : /^[A-Za-z]:$/.test(d) ? d + '\\' : d); };
+const join = (a, b) => a.endsWith(SEP) ? a + b : a + SEP + b;
+function pfadTeile(p) {
+  const teile = []; let akt = p;
+  while (akt) { teile.unshift({ name: basename(akt) || akt, pfad: akt }); const d = dirname(akt); if (!d || d === akt) break; akt = d; }
+  if (teile.length && /^[A-Za-z]:\\?$/.test(teile[0].pfad)) teile[0].name = teile[0].pfad.slice(0, 2);
+  return teile;
+}
+
+// ---------- Meldungen ----------
+function melde(text, art = '', knopf) {
+  const m = h(`<div class="meldung ${art}"><span>${esc(text)}</span></div>`);
+  if (knopf) { const b = h(`<button>${esc(knopf.text)}</button>`); b.onclick = () => { knopf.aktion(); m.remove(); }; m.append(b); }
+  $('#meldungen').append(m); setTimeout(() => m.remove(), art === 'fehler' ? 7000 : 4500);
+}
+function meldeErgebnis(r, text) {
+  if (r.fehler && r.fehler.length) melde(`${r.ok ? r.ok + ' ' + text + '. ' : ''}Nicht möglich: ${r.fehler.slice(0, 3).join(' · ')}${r.fehler.length > 3 ? ` (+${r.fehler.length - 3})` : ''}`, 'fehler');
+  else if (r.ok) melde(`${r.ok} ${text}.`);
+}
+
+// =====================================================================
+//  Zustand
+// =====================================================================
+const S = {
+  fenster: [], aktiv: 0, ablage: null, meta: { vorlagen: [], dokumentarten: [], muster: [] }, orte: { schnell: [], laufwerke: [], favoriten: [] },
+  versteckte: localStorage.getItem('ab.versteckte') === '1'
+};
+let fensterZaehler = 0;
+function neuesFenster(pfad) {
+  const f = { id: ++fensterZaehler, pfad, verlauf: [], vi: -1, eintraege: [], auswahl: new Set(), anker: null, fokus: null,
+    sort: JSON.parse(localStorage.getItem('ab.sort') || '{"feld":"name","ab":false}'), ansicht: localStorage.getItem('ab.ansicht') || 'liste', filter: '', lade: true, fehler: '' };
+  S.fenster.push(f); return f;
+}
+const aktivesFenster = () => S.fenster[S.aktiv];
+
+// =====================================================================
+//  Fenster (Bereiche) zeichnen
+// =====================================================================
+function layoutFenster() {
+  const n = S.fenster.length, el = $('#fenster');
+  el.style.gridTemplateColumns = n === 4 ? '1fr 1fr' : `repeat(${n},minmax(0,1fr))`;
+  el.style.gridTemplateRows = n === 4 ? '1fr 1fr' : '1fr';
+  el.innerHTML = '';
+  S.fenster.forEach((f, i) => {
+    const pane = h(`<div class="pane" data-i="${i}">
+      <div class="leiste">
+        <span class="nr" title="Fenster ${i + 1}">${i + 1}</span>
+        <button class="flach" data-a="zurueck" title="Zurück (Alt+←)">${ikon('zurueck')}</button>
+        <button class="flach" data-a="vor" title="Vor (Alt+→)">${ikon('vor')}</button>
+        <button class="flach" data-a="hoch" title="Übergeordneter Ordner (Alt+↑)">${ikon('hoch')}</button>
+        <div class="adresse" title="Klicken zum Eingeben eines Pfads"></div>
+        <button class="flach" data-a="aktual" title="Aktualisieren (F5)">${ikon('aktual')}</button>
+        ${n > 1 ? `<button class="flach" data-a="schliessen" title="Fenster schließen (Strg+W)">${ikon('x')}</button>` : ''}
+      </div>
+      <div class="werkzeuge">
+        <button data-a="neuOrdner" title="Neuer Ordner (Strg+Umschalt+N)">${ikon('neuOrdner')} Neuer Ordner</button>
+        <span class="sep"></span>
+        <button data-a="umbenennen" title="Umbenennen (F2) – bei mehreren: Serienumbenennung">${ikon('stift')} Umbenennen</button>
+        <button data-a="farbe" title="Einfärben">${ikon('farbe')} Einfärben</button>
+        <button data-a="loeschen" class="gefahr" title="In den Papierkorb (Entf)">${ikon('korb')}</button>
+        <span class="sep"></span>
+        <button class="flach" data-a="ansicht" title="Ansicht: Liste / Kacheln">${ikon(f.ansicht === 'liste' ? 'kacheln' : 'liste')}</button>
+        <input type="search" class="filter" placeholder="Filtern …" value="${esc(f.filter)}">
+      </div>
+      <div class="kopfzeile" ${f.ansicht === 'kacheln' ? 'hidden' : ''}>
+        <span data-s="name">Name</span><span data-s="geaendert">Geändert</span><span data-s="typ">Typ</span><span data-s="groesse">Größe</span>
+      </div>
+      <div class="scroll"><div class="liste" tabindex="0"></div></div>
+      <div class="status"><span class="st1"></span><span class="r st2"></span></div>
+    </div>`);
+    el.append(pane);
+    verdrahteFenster(pane, f, i);
+    zeichneFenster(i);
+  });
+  markiereAktiv();
+  new ResizeObserver(() => $$('.pane').forEach(p => p.classList.toggle('schmal', p.clientWidth < 520))).observe(el);
+}
+function markiereAktiv() { $$('.pane').forEach((p, i) => p.classList.toggle('aktiv', i === S.aktiv)); }
+const paneEl = i => $(`.pane[data-i="${i}"]`);
+
+function sichtbare(f) {
+  const q = f.filter.trim().toLowerCase();
+  const l = f.eintraege.filter(e => !q || e.name.toLowerCase().includes(q));
+  const { feld, ab } = f.sort; const r = ab ? -1 : 1;
+  const coll = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+  l.sort((a, b) => {
+    if (a.ordner !== b.ordner) return a.ordner ? -1 : 1;
+    let v = 0;
+    if (feld === 'geaendert') v = a.geaendert - b.geaendert;
+    else if (feld === 'groesse') v = (a.groesse || 0) - (b.groesse || 0);
+    else if (feld === 'typ') v = coll.compare(typName(a), typName(b));
+    return (v || coll.compare(a.name, b.name)) * r;
+  });
+  return l;
+}
+
+function zeichneFenster(i) {
+  const f = S.fenster[i], pane = paneEl(i); if (!pane) return;
+  // Adresse
+  const adr = $('.adresse', pane); adr.innerHTML = '';
+  pfadTeile(f.pfad || '').forEach((t, k, arr) => {
+    const a = h(`<a data-pfad="${esc(t.pfad)}">${esc(t.name)}</a>`); a.onclick = ev => { ev.stopPropagation(); navigiere(i, t.pfad); };
+    dropZiel(a, () => t.pfad); adr.append(a);
+    if (k < arr.length - 1) adr.append(h(`<span class="sep">›</span>`));
+  });
+  requestAnimationFrame(() => adr.scrollLeft = adr.scrollWidth);
+  $('[data-a=zurueck]', pane).disabled = f.vi <= 0;
+  $('[data-a=vor]', pane).disabled = f.vi >= f.verlauf.length - 1;
+  $('[data-a=hoch]', pane).disabled = !dirname(f.pfad || '') || dirname(f.pfad) === f.pfad;
+  $$('.kopfzeile span', pane).forEach(s => { const an = s.dataset.s === f.sort.feld; s.classList.toggle('s', an); s.textContent = s.textContent.replace(/ [▲▼]$/, '') + (an ? (f.sort.ab ? ' ▼' : ' ▲') : ''); });
+  const liste = $('.liste', pane);
+  liste.classList.toggle('kacheln', f.ansicht === 'kacheln');
+  if (f.lade) { liste.innerHTML = '<div class="lade">Wird geladen …</div>'; return; }
+  if (f.fehler) { liste.innerHTML = `<div class="leer">${esc(f.fehler)}</div>`; return; }
+  const l = sichtbare(f);
+  const ausgeschn = S.ablage && !S.ablage.kopieren ? new Set(S.ablage.pfade) : new Set();
+  const teile = l.map(e => {
+    const gew = f.auswahl.has(e.pfad) ? ' gew' : '', fok = f.fokus === e.pfad ? ' fokus' : '', aus = ausgeschn.has(e.pfad) ? ' ausgeschnitten' : '';
+    const fa = e.farbe; const punkt = fa && !e.ordner ? `<i class="punkt" style="background:${fa.farbe}"></i>` : '';
+    if (f.ansicht === 'kacheln') {
+      const bild = e.ordner ? ordnerSvg(fa?.farbe, fa?.symbol, 96) : istBild(e.name) ? `<img loading="lazy" src="${esc(dateiUrl(e.pfad))}" alt="" draggable="false">` : dateiSvg(e.name, 96);
+      return `<div class="kachel${gew}${fok}${aus}" draggable="true" data-p="${esc(e.pfad)}" title="${esc(e.name)}${fa?.notiz ? '\n' + esc(fa.notiz) : ''}">${punkt}<div class="bild">${bild}</div><div class="nm">${esc(e.name)}</div></div>`;
+    }
+    const ik = e.ordner ? ordnerSvg(fa?.farbe, fa?.symbol, 22) : dateiSvg(e.name, 22);
+    return `<div class="zeile${gew}${fok}${aus}" draggable="true" data-p="${esc(e.pfad)}" ${fa?.notiz ? `title="${esc(fa.notiz)}"` : ''}>${punkt}<span class="ik">${ik}</span><span class="nm">${esc(e.name)}</span><span class="kl">${fDatum(e.geaendert)}</span><span class="kl typ">${esc(typName(e))}</span><span class="kl r gr">${fGroesse(e.groesse)}</span></div>`;
+  });
+  liste.innerHTML = teile.join('') || `<div class="leer">${f.filter ? 'Nichts gefunden.' : 'Dieser Ordner ist leer.'}<br><small>Dateien aus einem anderen Fenster hierher ziehen.</small></div>`;
+  zeichneStatus(i);
+}
+function zeichneStatus(i) {
+  const f = S.fenster[i], pane = paneEl(i); if (!pane) return;
+  const l = sichtbare(f), gew = f.eintraege.filter(e => f.auswahl.has(e.pfad));
+  const gr = gew.reduce((s, e) => s + (e.groesse || 0), 0);
+  $('.st1', pane).textContent = `${l.length} Elemente`;
+  $('.st2', pane).textContent = gew.length ? `${gew.length} ausgewählt${gr ? ' · ' + fGroesse(gr) : ''}` : '';
+}
+function aktualisiereAuswahl(i) {
+  const f = S.fenster[i], pane = paneEl(i);
+  $$('[data-p]', $('.liste', pane)).forEach(z => { z.classList.toggle('gew', f.auswahl.has(z.dataset.p)); z.classList.toggle('fokus', f.fokus === z.dataset.p); });
+  zeichneStatus(i);
+}
+
+async function lade(i, behalteAuswahl) {
+  const f = S.fenster[i]; f.lade = !f.eintraege.length; f.fehler = '';
+  if (f.lade) zeichneFenster(i);
+  try {
+    const d = await get('api/liste', { pfad: f.pfad, versteckte: S.versteckte ? '1' : '0' });
+    f.pfad = d.pfad; f.eintraege = d.eintraege;
+    if (!behalteAuswahl) { f.auswahl.clear(); f.fokus = null; }
+    else { const da = new Set(d.eintraege.map(e => e.pfad)); [...f.auswahl].forEach(p => { if (!da.has(p)) f.auswahl.delete(p); }); }
+  } catch (e) { f.eintraege = []; f.fehler = e.message; }
+  f.lade = false; zeichneFenster(i);
+  if (i === S.aktiv) zeigeVorschau();
+  speichereSitzung();
+}
+function navigiere(i, pfad, ohneVerlauf) {
+  const f = S.fenster[i]; if (!pfad) return;
+  const alt = f.pfad; f.pfad = pfad; f.eintraege = []; f.filter = ''; const fi = $('.filter', paneEl(i)); if (fi) fi.value = '';
+  if (!ohneVerlauf) { f.verlauf = f.verlauf.slice(0, f.vi + 1); f.verlauf.push(pfad); f.vi = f.verlauf.length - 1; }
+  setzeAktiv(i); lade(i).then(() => { if (alt && f.eintraege.some(e => e.pfad === alt)) { f.fokus = alt; f.auswahl = new Set([alt]); aktualisiereAuswahl(i); sichtbarMachen(i, alt); } });
+}
+const ladeAlle = () => S.fenster.forEach((f, i) => lade(i, true));
+function ladeBetroffene(...ordner) {
+  const k = new Set(ordner.filter(Boolean).map(p => p.toLowerCase()));
+  S.fenster.forEach((f, i) => { if (k.has((f.pfad || '').toLowerCase())) lade(i, true); });
+}
+function setzeAktiv(i) { if (S.aktiv !== i) { S.aktiv = i; markiereAktiv(); zeigeVorschau(); } }
+function sichtbarMachen(i, p) { const z = $(`[data-p="${CSS.escape(p)}"]`, paneEl(i)); if (z) z.scrollIntoView({ block: 'nearest' }); }
+const gewaehlte = (f = aktivesFenster()) => f.eintraege.filter(e => f.auswahl.has(e.pfad));
+
+// ---------- Ereignisse eines Fensters ----------
+function verdrahteFenster(pane, f, i) {
+  pane.addEventListener('mousedown', () => setzeAktiv(i), true);
+  pane.addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-a]'); if (!b) return;
+    const a = b.dataset.a;
+    if (a === 'zurueck' && f.vi > 0) navigiere(i, f.verlauf[--f.vi], true);
+    else if (a === 'vor' && f.vi < f.verlauf.length - 1) navigiere(i, f.verlauf[++f.vi], true);
+    else if (a === 'hoch') { const d = dirname(f.pfad); if (d && d !== f.pfad) navigiere(i, d); }
+    else if (a === 'aktual') lade(i, true);
+    else if (a === 'schliessen') schliesseFenster(i);
+    else if (a === 'neuOrdner') neuerOrdner(i);
+    else if (a === 'umbenennen') umbenennenStart(i);
+    else if (a === 'farbe') farbDialog(gewaehlte(f));
+    else if (a === 'loeschen') loeschen(i);
+    else if (a === 'ansicht') { f.ansicht = f.ansicht === 'liste' ? 'kacheln' : 'liste'; localStorage.setItem('ab.ansicht', f.ansicht); layoutFenster(); }
+  });
+  $('.filter', pane).addEventListener('input', ev => { f.filter = ev.target.value; zeichneFenster(i); });
+  $$('.kopfzeile span', pane).forEach(s => s.onclick = () => { if (f.sort.feld === s.dataset.s) f.sort.ab = !f.sort.ab; else f.sort = { feld: s.dataset.s, ab: s.dataset.s !== 'name' }; localStorage.setItem('ab.sort', JSON.stringify(f.sort)); zeichneFenster(i); });
+  // Adresse eintippen
+  $('.adresse', pane).addEventListener('click', ev => {
+    if (ev.target.closest('a')) return;
+    const adr = ev.currentTarget; adr.innerHTML = ''; const inp = h(`<input type="text" value="${esc(f.pfad)}" spellcheck="false">`); adr.append(inp); inp.focus(); inp.select();
+    inp.onkeydown = e => { if (e.key === 'Enter') { navigiere(i, inp.value.trim().replace(/^"|"$/g, '')); } if (e.key === 'Escape') zeichneFenster(i); e.stopPropagation(); };
+    inp.onblur = () => setTimeout(() => zeichneFenster(i), 150);
+  });
+  const liste = $('.liste', pane);
+  liste.addEventListener('click', ev => {
+    const z = ev.target.closest('[data-p]');
+    if (!z) { if (!ev.ctrlKey && !ev.shiftKey) { f.auswahl.clear(); f.fokus = null; aktualisiereAuswahl(i); zeigeVorschau(); } return; }
+    waehle(i, z.dataset.p, ev.ctrlKey || ev.metaKey, ev.shiftKey);
+  });
+  liste.addEventListener('dblclick', ev => { const z = ev.target.closest('[data-p]'); if (z) oeffne(i, f.eintraege.find(e => e.pfad === z.dataset.p)); });
+  liste.addEventListener('contextmenu', ev => {
+    ev.preventDefault(); setzeAktiv(i);
+    const z = ev.target.closest('[data-p]');
+    if (z && !f.auswahl.has(z.dataset.p)) { f.auswahl = new Set([z.dataset.p]); f.fokus = z.dataset.p; f.anker = z.dataset.p; aktualisiereAuswahl(i); zeigeVorschau(); }
+    if (!z) { f.auswahl.clear(); aktualisiereAuswahl(i); }
+    kontextmenue(ev.clientX, ev.clientY, i);
+  });
+  // Ziehen
+  liste.addEventListener('dragstart', ev => {
+    const z = ev.target.closest('[data-p]'); if (!z) return;
+    if (!f.auswahl.has(z.dataset.p)) { f.auswahl = new Set([z.dataset.p]); f.fokus = z.dataset.p; aktualisiereAuswahl(i); }
+    Ziehen.pfade = [...f.auswahl]; Ziehen.von = f.pfad;
+    ev.dataTransfer.effectAllowed = 'copyMove'; ev.dataTransfer.setData('text/plain', Ziehen.pfade.join('\n'));
+  });
+  liste.addEventListener('dragend', () => { Ziehen.pfade = null; $('.zieh-info')?.remove(); $$('.drop').forEach(x => x.classList.remove('drop')); });
+  dropZiel(liste, ev => { const z = ev.target.closest('[data-p]'); const e = z && f.eintraege.find(x => x.pfad === z.dataset.p); return e && e.ordner ? e.pfad : f.pfad; },
+    ev => { const z = ev.target.closest('[data-p]'); const e = z && f.eintraege.find(x => x.pfad === z.dataset.p); return e && e.ordner ? z : liste; });
+}
+function waehle(i, p, strg, umsch) {
+  const f = S.fenster[i];
+  if (umsch && f.anker) {
+    const l = sichtbare(f).map(e => e.pfad); const a = l.indexOf(f.anker), b = l.indexOf(p);
+    if (!strg) f.auswahl.clear();
+    l.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => f.auswahl.add(x));
+  } else if (strg) { f.auswahl.has(p) ? f.auswahl.delete(p) : f.auswahl.add(p); f.anker = p; }
+  else { f.auswahl = new Set([p]); f.anker = p; }
+  f.fokus = p; aktualisiereAuswahl(i); zeigeVorschau();
+}
+async function oeffne(i, e) {
+  if (!e) return;
+  if (e.ordner) return navigiere(i, e.pfad);
+  if (DEMO) { melde('Im echten Programm öffnet Doppelklick die Datei mit dem passenden Windows-Programm.'); return; }
+  try { await post('api/oeffnen', { pfad: e.pfad }); } catch (x) { melde(x.message, 'fehler'); }
+}
+
+// ---------- Ziehen & Ablegen ----------
+const Ziehen = { pfade: null, von: null };
+function dropZiel(el, zielPfad, markEl) {
+  el.addEventListener('dragover', ev => {
+    if (!Ziehen.pfade) return;
+    const ziel = typeof zielPfad === 'function' ? zielPfad(ev) : zielPfad; if (!ziel || Ziehen.pfade.includes(ziel)) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const kopie = ev.ctrlKey || ev.altKey; ev.dataTransfer.dropEffect = kopie ? 'copy' : 'move';
+    $$('.drop').forEach(x => x.classList.remove('drop')); (markEl ? markEl(ev) : el).classList.add('drop');
+    let info = $('.zieh-info'); if (!info) { info = h('<div class="zieh-info"></div>'); document.body.append(info); }
+    info.textContent = `${Ziehen.pfade.length} ${kopie ? 'kopieren' : 'verschieben'} nach „${basename(ziel) || ziel}“${kopie ? '' : '  (Strg = kopieren)'}`;
+    info.style.left = ev.clientX + 14 + 'px'; info.style.top = ev.clientY + 16 + 'px';
+  });
+  el.addEventListener('dragleave', ev => { if (!el.contains(ev.relatedTarget)) { el.classList.remove('drop'); } });
+  el.addEventListener('drop', ev => {
+    if (!Ziehen.pfade) return; ev.preventDefault(); ev.stopPropagation();
+    const ziel = typeof zielPfad === 'function' ? zielPfad(ev) : zielPfad;
+    const pfade = Ziehen.pfade; Ziehen.pfade = null; $('.zieh-info')?.remove(); $$('.drop').forEach(x => x.classList.remove('drop'));
+    if (ziel) uebertrage(pfade, ziel, ev.ctrlKey || ev.altKey);
+  });
+}
+async function uebertrage(pfade, ziel, kopieren) {
+  try {
+    const r = await post('api/verschieben', { quellen: pfade, ziel, kopieren });
+    meldeErgebnis(r, kopieren ? 'kopiert' : 'verschoben');
+    ladeBetroffene(ziel, ...pfade.map(dirname));
+  } catch (e) { melde(e.message, 'fehler'); }
+}
+
+// ---------- Aktionen ----------
+async function neuerOrdner(i) {
+  const f = S.fenster[i];
+  try { const r = await post('api/ordner-neu', { pfad: f.pfad, name: 'Neuer Ordner' }); await lade(i); f.auswahl = new Set([r.pfad]); f.fokus = r.pfad; aktualisiereAuswahl(i); inlineUmbenennen(i, r.pfad); }
+  catch (e) { melde(e.message, 'fehler'); }
+}
+function umbenennenStart(i) {
+  const f = S.fenster[i], g = gewaehlte(f);
+  if (!g.length) return melde('Erst eine oder mehrere Dateien auswählen.');
+  if (g.length === 1) inlineUmbenennen(i, g[0].pfad); else serienDialog(i, g);
+}
+function inlineUmbenennen(i, p) {
+  const f = S.fenster[i]; const z = $(`[data-p="${CSS.escape(p)}"]`, paneEl(i)); if (!z) return;
+  sichtbarMachen(i, p);
+  const nm = $('.nm', z), alt = basename(p); const inp = h(`<input class="umb" type="text" spellcheck="false">`); inp.value = alt;
+  nm.replaceWith(inp); z.draggable = false; inp.focus();
+  const e = f.eintraege.find(x => x.pfad === p); const pk = e && !e.ordner ? alt.lastIndexOf('.') : -1; inp.setSelectionRange(0, pk > 0 ? pk : alt.length);
+  let fertig = false;
+  const ende = async (speichern) => {
+    if (fertig) return; fertig = true;
+    const neu = inp.value.trim();
+    if (!speichern || !neu || neu === alt) return zeichneFenster(i);
+    try { const r = await post('api/umbenennen', { aenderungen: [{ pfad: p, neu }] }); if (r.fehler.length) melde(r.fehler[0], 'fehler'); const np = join(dirname(p), neu); await lade(i, true); if (r.ok) { f.auswahl = new Set([np]); f.fokus = np; aktualisiereAuswahl(i); zeigeVorschau(); } ladeBetroffene(dirname(p)); }
+    catch (x) { melde(x.message, 'fehler'); zeichneFenster(i); }
+  };
+  inp.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') ende(true); if (ev.key === 'Escape') ende(false); };
+  inp.onblur = () => ende(true);
+  inp.onclick = ev => ev.stopPropagation(); inp.ondblclick = ev => ev.stopPropagation();
+}
+async function loeschen(i, endgueltig) {
+  const f = S.fenster[i], g = gewaehlte(f); if (!g.length) return;
+  if (endgueltig && !await frage(`${g.length === 1 ? `„${g[0].name}“` : g.length + ' Elemente'} endgültig löschen? Das lässt sich nicht rückgängig machen.`, 'Endgültig löschen', true)) return;
+  try {
+    const r = await post('api/loeschen', { pfade: g.map(e => e.pfad), endgueltig: !!endgueltig });
+    if (r.fehler.length) meldeErgebnis(r, 'gelöscht');
+    else melde(`${r.ok} ${r.ok === 1 ? 'Element' : 'Elemente'} ${endgueltig ? 'endgültig gelöscht' : 'in den Papierkorb gelegt'}.`, '', endgueltig ? null : { text: 'Rückgängig', aktion: wiederherstellenLetzte(r.ok) });
+    ladeBetroffene(f.pfad); ladeOrte();
+  } catch (e) { melde(e.message, 'fehler'); }
+}
+const wiederherstellenLetzte = n => async () => {
+  const pk = await get('api/papierkorb'); const ids = pk.eintraege.slice(0, n).map(e => e.id);
+  await post('api/papierkorb/wiederherstellen', { ids }); ladeAlle(); ladeOrte(); melde('Wiederhergestellt.');
+};
+function kopieren(i, aus) { const g = gewaehlte(S.fenster[i]); if (!g.length) return; S.ablage = { pfade: g.map(e => e.pfad), kopieren: !aus }; melde(`${g.length} ${aus ? 'ausgeschnitten' : 'kopiert'} – mit Strg+V im Zielordner einfügen.`); S.fenster.forEach((_, k) => zeichneFenster(k)); }
+async function einfuegen(i, ziel) {
+  if (!S.ablage) return; const a = S.ablage; if (!a.kopieren) S.ablage = null;
+  await uebertrage(a.pfade, ziel || S.fenster[i].pfad, a.kopieren);
+}
+function schliesseFenster(i) { if (S.fenster.length < 2) return; S.fenster.splice(i, 1); S.aktiv = Math.min(S.aktiv, S.fenster.length - 1); layoutFenster(); speichereSitzung(); }
+function fensterHinzu(pfad) {
+  if (S.fenster.length >= 4) return melde('Höchstens 4 Fenster gleichzeitig.');
+  const f = neuesFenster(pfad || aktivesFenster()?.pfad); f.verlauf = [f.pfad]; f.vi = 0; S.aktiv = S.fenster.length - 1; layoutFenster(); lade(S.aktiv);
+}
+
+// ---------- Kontextmenü ----------
+let offenesMenue = null;
+function schliesseMenue() { $$('.menue').forEach(m => m.remove()); offenesMenue = null; }
+function baueMenue(eintraege, x, y, eltern) {
+  const m = h('<div class="menue"></div>');
+  for (const e of eintraege) {
+    if (e === '-') { m.append(h('<hr>')); continue; }
+    const p = h(`<div class="p ${e.aus ? 'aus' : ''} ${e.gefahr ? 'gefahr' : ''}"><span class="ik">${e.ik || ''}</span><span>${esc(e.text)}</span>${e.k ? `<span class="k">${esc(e.k)}</span>` : e.unter ? '<span class="k">›</span>' : ''}</div>`);
+    if (e.unter) {
+      p.onmouseenter = () => { $$('.menue', document).filter(u => u.dataset.ebene > (eltern ? 1 : 0)).forEach(u => u.remove()); $$('.p.offen', m).forEach(o => o.classList.remove('offen')); p.classList.add('offen'); const r = p.getBoundingClientRect(); const u = baueMenue(e.unter, r.right - 4, r.top - 5, m); u.dataset.ebene = (eltern ? 2 : 1); };
+    } else {
+      p.onmouseenter = () => { if (!eltern) $$('.menue').filter(u => u.dataset.ebene).forEach(u => u.remove()); $$('.p.offen', m).forEach(o => o.classList.remove('offen')); };
+      p.onclick = () => { schliesseMenue(); e.aktion && e.aktion(); };
+    }
+    m.append(p);
+  }
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 6)) + 'px';
+  m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  return m;
+}
+function kontextmenue(x, y, i) {
+  schliesseMenue();
+  const f = S.fenster[i], g = gewaehlte(f), eins = g.length === 1 ? g[0] : null, keins = !g.length;
+  const andere = S.fenster.map((o, k) => ({ o, k })).filter(x => x.k !== i);
+  const vorl = S.meta.vorlagen.map(v => ({ text: v.name, ik: ordnerSvg(v.farbe, v.symbol, 18), aktion: () => setzeFarbe(g, v) }));
+  const eintraege = keins ? [
+    { text: 'Neuer Ordner', ik: ikon('neuOrdner'), k: 'Strg+Umsch+N', aktion: () => neuerOrdner(i) },
+    { text: 'Neues Textdokument', ik: ikon('datei'), aktion: async () => { try { const r = await post('api/datei-neu', { pfad: f.pfad }); await lade(i); inlineUmbenennen(i, r.pfad); } catch (e) { melde(e.message, 'fehler'); } } },
+    { text: 'Einfügen', ik: ikon('einf'), k: 'Strg+V', aus: !S.ablage, aktion: () => einfuegen(i) },
+    '-',
+    { text: 'Alles auswählen', k: 'Strg+A', aktion: () => { f.auswahl = new Set(sichtbare(f).map(e => e.pfad)); aktualisiereAuswahl(i); } },
+    { text: 'Sortieren nach', ik: ikon('sort'), unter: [['name', 'Name'], ['geaendert', 'Änderungsdatum'], ['typ', 'Typ'], ['groesse', 'Größe']].map(([k, t]) => ({ text: t + (f.sort.feld === k ? (f.sort.ab ? '  ▼' : '  ▲') : ''), aktion: () => { f.sort = { feld: k, ab: f.sort.feld === k ? !f.sort.ab : k !== 'name' }; zeichneFenster(i); } })) },
+    { text: 'Versteckte Dateien ' + (S.versteckte ? 'ausblenden' : 'anzeigen'), aktion: () => { S.versteckte = !S.versteckte; localStorage.setItem('ab.versteckte', S.versteckte ? '1' : '0'); ladeAlle(); } },
+    { text: 'Zu Favoriten hinzufügen', ik: ikon('stern'), aktion: () => favoritHinzu(f.pfad) },
+    { text: 'In neuem Fenster öffnen', ik: ikon('fensterNeu'), aktion: () => fensterHinzu(f.pfad) },
+    !DEMO && { text: 'Im Windows-Explorer zeigen', ik: ikon('oeffnen'), aktion: () => post('api/oeffnen', { pfad: f.pfad, explorer: false }) }
+  ] : [
+    { text: eins?.ordner ? 'Öffnen' : 'Öffnen (Standardprogramm)', ik: ikon('oeffnen'), k: 'Enter', aus: !eins, aktion: () => oeffne(i, eins) },
+    eins?.ordner && { text: 'In neuem Fenster öffnen', ik: ikon('fensterNeu'), aktion: () => fensterHinzu(eins.pfad) },
+    '-',
+    { text: g.length > 1 ? `Serienumbenennung (${g.length}) …` : 'Umbenennen', ik: ikon(g.length > 1 ? 'serie' : 'stift'), k: 'F2', aktion: () => umbenennenStart(i) },
+    g.length === 1 && { text: 'Umbenennen mit Vorlage …', ik: ikon('serie'), aktion: () => serienDialog(i, g) },
+    { text: 'Einfärben', ik: ikon('farbe'), unter: [...vorl, '-', { text: 'Eigene Farbe und Symbol …', ik: ikon('farbe'), aktion: () => farbDialog(g) }, { text: 'Farbe entfernen', ik: ikon('x'), aus: !g.some(e => e.farbe), aktion: () => setzeFarbe(g, null) }] },
+    '-',
+    { text: 'Ausschneiden', ik: ikon('schere'), k: 'Strg+X', aktion: () => kopieren(i, true) },
+    { text: 'Kopieren', ik: ikon('kopie'), k: 'Strg+C', aktion: () => kopieren(i, false) },
+    eins?.ordner && S.ablage && { text: 'In diesen Ordner einfügen', ik: ikon('einf'), aktion: () => einfuegen(i, eins.pfad) },
+    andere.length && { text: 'Verschieben nach', ik: ikon('pfeilR'), unter: andere.map(({ o, k }) => ({ text: `Fenster ${k + 1}: ${basename(o.pfad) || o.pfad}`, aktion: () => uebertrage(g.map(e => e.pfad), o.pfad, false) })) },
+    andere.length && { text: 'Kopieren nach', ik: ikon('kopie'), unter: andere.map(({ o, k }) => ({ text: `Fenster ${k + 1}: ${basename(o.pfad) || o.pfad}`, aktion: () => uebertrage(g.map(e => e.pfad), o.pfad, true) })) },
+    '-',
+    eins?.ordner && { text: 'Zu Favoriten hinzufügen', ik: ikon('stern'), aktion: () => favoritHinzu(eins.pfad) },
+    !DEMO && eins && { text: 'Im Windows-Explorer zeigen', ik: ikon('oeffnen'), aktion: () => post('api/oeffnen', { pfad: eins.pfad, explorer: true }) },
+    { text: 'Pfad kopieren', ik: ikon('kopie'), aktion: () => { navigator.clipboard?.writeText(g.map(e => e.pfad).join('\r\n')).catch(() => {}); melde('Pfad in die Zwischenablage kopiert.'); } },
+    '-',
+    { text: 'In den Papierkorb', ik: ikon('korb'), k: 'Entf', gefahr: true, aktion: () => loeschen(i) },
+    { text: 'Endgültig löschen', ik: ikon('x'), k: 'Umsch+Entf', gefahr: true, aktion: () => loeschen(i, true) }
+  ];
+  offenesMenue = baueMenue(eintraege.filter(Boolean).filter((e, k, a) => !(e === '-' && (k === 0 || a[k - 1] === '-' || k === a.length - 1))), x, y);
+}
+document.addEventListener('mousedown', ev => { if (!ev.target.closest('.menue')) schliesseMenue(); });
+window.addEventListener('blur', schliesseMenue);
+
+// ---------- Seitenleiste ----------
+async function ladeOrte() {
+  try { S.orte = await get('api/orte'); } catch (e) {}
+  let pk = 0; try { pk = (await get('api/papierkorb')).eintraege.length; } catch (e) {}
+  const el = $('#orte'); el.innerHTML = '';
+  const gruppe = (titel, liste, ik, entfernbar) => {
+    if (!liste.length) return; el.append(h(`<div class="gruppe">${titel}</div>`));
+    for (const o of liste) {
+      const d = h(`<div class="ort" title="${esc(o.pfad)}">${o.farbe ? ordnerSvg(o.farbe, o.symbol, 18) : ikon(o.ikon || ik)}<span>${esc(o.name)}</span></div>`);
+      d.onclick = () => navigiere(S.aktiv, o.pfad);
+      d.onauxclick = ev => { if (ev.button === 1) fensterHinzu(o.pfad); };
+      d.oncontextmenu = ev => { ev.preventDefault(); schliesseMenue(); offenesMenue = baueMenue([
+        { text: 'Öffnen', ik: ikon('oeffnen'), aktion: () => navigiere(S.aktiv, o.pfad) },
+        { text: 'In neuem Fenster öffnen', ik: ikon('fensterNeu'), aktion: () => fensterHinzu(o.pfad) },
+        ...S.fenster.map((_, k) => ({ text: `In Fenster ${k + 1} öffnen`, aktion: () => navigiere(k, o.pfad) })),
+        entfernbar && '-', entfernbar && { text: 'Aus Favoriten entfernen', ik: ikon('x'), gefahr: true, aktion: () => favoritWeg(o.pfad) }].filter(Boolean), ev.clientX, ev.clientY); };
+      dropZiel(d, o.pfad); el.append(d);
+    }
+  };
+  gruppe('Schnellzugriff', S.orte.schnell || [], 'haus');
+  gruppe('Favoriten', S.orte.favoriten || [], 'stern', true);
+  gruppe('Laufwerke', S.orte.laufwerke || [], 'platte');
+  el.append(h('<div class="gruppe">Werkzeuge</div>'));
+  const k = h(`<div class="ort">${ikon('korb')}<span>Papierkorb</span><span class="zahl">${pk || ''}</span></div>`); k.onclick = papierkorbDialog; el.append(k);
+}
+async function favoritHinzu(p) {
+  if (S.orte.favoriten.some(f => f.pfad === p)) return melde('Ist schon ein Favorit.');
+  const f = aktivesFenster().eintraege.find(e => e.pfad === p) || {};
+  S.orte.favoriten.push({ name: basename(p) || p, pfad: p, farbe: f.farbe?.farbe, symbol: f.farbe?.symbol });
+  await post('api/meta', { favoriten: S.orte.favoriten }); ladeOrte(); melde('Zu Favoriten hinzugefügt.');
+}
+async function favoritWeg(p) { S.orte.favoriten = S.orte.favoriten.filter(f => f.pfad !== p); await post('api/meta', { favoriten: S.orte.favoriten }); ladeOrte(); }
+
+// ---------- Vorschau ----------
+let vorschauNr = 0;
+async function zeigeVorschau() {
+  if (document.body.classList.contains('ohneVorschau')) return;
+  const f = aktivesFenster(); const g = f ? gewaehlte(f) : []; const nr = ++vorschauNr;
+  const inh = $('#vInhalt'), det = $('#vDetails'), kn = $('#vKnoepfe');
+  if (!f) return;
+  const e = g.length === 1 ? g[0] : (f.fokus && f.auswahl.has(f.fokus) ? f.eintraege.find(x => x.pfad === f.fokus) : null);
+  if (!g.length || (!e && g.length > 1)) {
+    $('#vTitel').textContent = g.length ? `${g.length} Elemente ausgewählt` : (basename(f.pfad) || f.pfad || 'Vorschau');
+    const fo = f.eintraege.filter(x => x.ordner).length;
+    inh.innerHTML = `<div class="nichts">${g.length ? ikon('kopie', 'style="width:64px;height:64px;opacity:.5"') + `<div>${g.length} ausgewählt · ${fGroesse(g.reduce((s, x) => s + (x.groesse || 0), 0))}</div>` : `${ordnerSvg('#F4C542', '', 110)}<div><b>${esc(basename(f.pfad) || f.pfad)}</b><br>${fo} Ordner · ${f.eintraege.length - fo} Dateien</div><div style="font-size:12px">Datei anklicken, um sie hier zu sehen.</div>`}</div>`;
+    det.hidden = true; kn.hidden = !g.length;
+    if (g.length) { kn.innerHTML = ''; kn.append(knopf('serie', 'Serienumbenennung', () => serienDialog(S.aktiv, g)), knopf('farbe', 'Einfärben', () => farbDialog(g))); }
+    return;
+  }
+  $('#vTitel').textContent = e.name;
+  det.hidden = false;
+  det.innerHTML = `<dt>Typ</dt><dd>${esc(typName(e))}</dd>${e.groesse != null ? `<dt>Größe</dt><dd>${fGroesse(e.groesse)}</dd>` : ''}<dt>Geändert</dt><dd>${fDatum(e.geaendert)}</dd><dt>Erstellt</dt><dd>${fDatum(e.erstellt)}</dd>${e.farbe?.notiz ? `<dt>Notiz</dt><dd>${esc(e.farbe.notiz)}</dd>` : ''}<dt>Ort</dt><dd>${esc(dirname(e.pfad))}</dd>`;
+  kn.hidden = false; kn.innerHTML = '';
+  kn.append(knopf('stift', 'Umbenennen', () => inlineUmbenennen(S.aktiv, e.pfad)), knopf('farbe', 'Einfärben', () => farbDialog([e])));
+  if (!e.ordner && !DEMO) kn.append(knopf('oeffnen', 'Öffnen', () => oeffne(S.aktiv, e)));
+  const x = endung(e.name), url = dateiUrl(e.pfad);
+  if (e.ordner) {
+    inh.innerHTML = `<div class="nichts">${ordnerSvg(e.farbe?.farbe, e.farbe?.symbol, 150)}<div id="vOrdnerInfo">Inhalt wird gezählt …</div></div>`;
+    get('api/info', { pfad: e.pfad }).then(r => { if (nr === vorschauNr && $('#vOrdnerInfo')) $('#vOrdnerInfo').textContent = `${r.ordner} Ordner · ${r.dateien} Dateien · ${fGroesse(r.groesse)}${r.unvollstaendig ? ' (mindestens)' : ''}`; }).catch(() => {});
+    return;
+  }
+  if (DEMO && Demo.vorschau(e.pfad)) { inh.innerHTML = Demo.vorschau(e.pfad); return; }
+  if (istBild(e.name)) inh.innerHTML = `<div class="bildbox"><img src="${esc(url)}" alt=""></div>`;
+  else if (x === 'pdf') inh.innerHTML = `<iframe src="${esc(url)}#toolbar=1&view=FitH" title="PDF-Vorschau"></iframe>`;
+  else if (/^(mp4|webm|mov|m4v)$/.test(x)) inh.innerHTML = `<div class="bildbox"><video src="${esc(url)}" controls></video></div>`;
+  else if (/^(mp3|wav|ogg|m4a)$/.test(x)) inh.innerHTML = `<div class="nichts">${dateiSvg(e.name, 110)}<audio src="${esc(url)}" controls></audio></div>`;
+  else if (/^(txt|md|log|csv|json|xml|ini|bat|cmd|ps1|js|css|html|sql|yml|yaml|cfg|conf)$/.test(x) || e.groesse === 0) {
+    inh.innerHTML = '<div class="lade">Wird geladen …</div>';
+    try { const t = await (await fetch(url, { headers: { Range: 'bytes=0-300000' } })).text(); if (nr === vorschauNr) { inh.innerHTML = '<pre></pre>'; $('pre', inh).textContent = t || '(leere Datei)'; } } catch (er) { inh.innerHTML = `<div class="nichts">Vorschau nicht möglich.</div>`; }
+  } else if (x === 'docx' || x === 'xlsx' || x === 'xls') {
+    inh.innerHTML = '<div class="lade">Wird geladen …</div>';
+    try {
+      const buf = await (await fetch(url)).arrayBuffer(); if (nr !== vorschauNr) return;
+      let html;
+      if (x === 'docx') { await ladeSkript('lib/mammoth.browser.min.js'); html = (await mammoth.convertToHtml({ arrayBuffer: buf })).value; }
+      else { await ladeSkript('lib/xlsx.full.min.js'); const wb = XLSX.read(buf, { type: 'array' }); html = wb.SheetNames.slice(0, 3).map(n => `<h4>${esc(n)}</h4>` + XLSX.utils.sheet_to_html(wb.Sheets[n], { header: '', footer: '' }).replace(/^[\s\S]*?<table/, '<table').replace(/<\/table>[\s\S]*$/, '</table>')).join(''); }
+      if (nr === vorschauNr) inh.innerHTML = `<div class="seite">${html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+=/gi, ' data-x=')}</div>`;
+    } catch (er) { inh.innerHTML = `<div class="nichts">${dateiSvg(e.name, 110)}Vorschau nicht möglich.</div>`; }
+  } else inh.innerHTML = `<div class="nichts">${dateiSvg(e.name, 120)}<div>Für diesen Dateityp gibt es keine Vorschau.<br><small>Doppelklick öffnet die Datei im passenden Programm.</small></div></div>`;
+}
+const knopf = (ik, text, fn) => { const b = h(`<button>${ikon(ik)} ${esc(text)}</button>`); b.onclick = fn; return b; };
+const geladeneSkripte = {};
+const ladeSkript = src => geladeneSkripte[src] ||= new Promise((ok, nein) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = nein; document.head.append(s); });
+
+// ---------- Dialoge ----------
+function dialog(titel, inhalt, knoepfe, klasse = '') {
+  const hg = h(`<div class="dlg-hg"><div class="dlg ${klasse}"><h2>${titel}</h2><div class="inhalt"></div><div class="fuss"><span class="links"></span></div></div></div>`);
+  const inh = $('.inhalt', hg); if (typeof inhalt === 'string') inh.innerHTML = inhalt; else inh.append(inhalt);
+  const zu = () => { hg.remove(); document.removeEventListener('keydown', esc_); };
+  const esc_ = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); zu(); } };
+  document.addEventListener('keydown', esc_);
+  for (const k of knoepfe) { const b = h(`<button class="${k.klasse || ''}">${k.text}</button>`); b.onclick = () => k.aktion ? k.aktion(zu, b) : zu(); $('.fuss', hg).append(b); }
+  hg.addEventListener('mousedown', ev => { if (ev.target === hg) zu(); });
+  document.body.append(hg); return { el: hg, zu, links: $('.links', hg) };
+}
+function eingabe(titel, wert = '') {
+  return new Promise(ok => { const inp = h('<input type="text" style="width:100%">'); inp.value = wert;
+    const d = dialog(esc(titel), inp, [{ text: 'Abbrechen', aktion: z => { z(); ok(null); } }, { text: 'OK', klasse: 'primaer', aktion: z => { z(); ok(inp.value.trim() || null); } }], 'klein');
+    inp.onkeydown = ev => { if (ev.key === 'Enter') { d.zu(); ok(inp.value.trim() || null); } }; setTimeout(() => { inp.focus(); inp.select(); }, 30); });
+}
+function frage(text, ja = 'OK', gefahr) {
+  return new Promise(ok => { dialog('Bitte bestätigen', `<p>${esc(text)}</p>`, [{ text: 'Abbrechen', aktion: z => { z(); ok(false); } }, { text: ja, klasse: gefahr ? 'primaer' : 'primaer', aktion: z => { z(); ok(true); } }], 'klein'); });
+}
+
+// ---------- Serienumbenennung ----------
+function serienDialog(i, liste) {
+  const f = S.fenster[i];
+  const ordnung = sichtbare(f).map(e => e.pfad);
+  liste = liste.slice().sort((a, b) => ordnung.indexOf(a.pfad) - ordnung.indexOf(b.pfad));
+  const ein = JSON.parse(localStorage.getItem('ab.serie') || '{}');
+  const st = Object.assign({ muster: liste.length > 1 ? '{datum}_{art}_{text}_{nr}' : '{datum}_{art}_{text}', art: S.meta.dokumentarten[0] || '', text: '', start: 1, stellen: 2, suchen: '', ersetzen: '', regex: false, schreib: 'gleich', leer: false, endung: true, datumQuelle: 'heute' }, ein, { text: '' });
+  const el = h(`<div>
+    <div class="feld"><label>Dokumentart (Vorauswahl)</label><div class="chips" id="sArten"></div></div>
+    <div class="reihe">
+      <div class="feld" style="flex:2"><label>Freier Name / Text → <code>{text}</code></label><input type="text" id="sText" placeholder="z. B. Müller Anna" list="sNamen"></div>
+      <div class="feld"><label>Datum → <code>{datum}</code></label><select id="sDatumQ"><option value="heute">Heute</option><option value="geaendert">Änderungsdatum der Datei</option><option value="erstellt">Erstelldatum der Datei</option></select></div>
+    </div>
+    <div class="feld"><label>Muster für den neuen Namen</label><input type="text" id="sMuster" spellcheck="false" style="font-family:Consolas,monospace">
+      <div class="chips" style="margin-top:4px">
+        ${[['{name}', 'bisheriger Name'], ['{text}', 'freier Text'], ['{art}', 'Dokumentart'], ['{datum}', 'Datum'], ['{nr}', 'laufende Nr.'], ['{ordner}', 'Ordnername'], ['{jahr}', 'Jahr'], ['{monat}', 'Monat']].map(([t, b]) => `<span class="chip" data-t="${t}" title="${b}"><code>${t}</code> ${b}</span>`).join('')}
+      </div>
+      <div class="chips" id="sMusterListe" style="margin-top:6px"></div>
+    </div>
+    <div class="reihe">
+      <div class="feld"><label>Nr. beginnt bei</label><input type="number" id="sStart" min="0"></div>
+      <div class="feld"><label>Stellen der Nr.</label><select id="sStellen"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+      <div class="feld"><label>Schreibweise</label><select id="sSchreib"><option value="gleich">unverändert</option><option value="klein">klein</option><option value="gross">GROSS</option><option value="titel">Wörter Groß</option></select></div>
+      <div class="feld"><label>Suchen</label><input type="text" id="sSuchen"></div>
+      <div class="feld"><label>Ersetzen durch</label><input type="text" id="sErsetzen"></div>
+    </div>
+    <div class="reihe" style="margin-bottom:10px;gap:16px;font-size:13px">
+      <label><input type="checkbox" id="sRegex"> Suchen als regulärer Ausdruck</label>
+      <label><input type="checkbox" id="sLeer"> Leerzeichen → _</label>
+      <label><input type="checkbox" id="sEndung"> Dateiendung beibehalten</label>
+    </div>
+    <div class="feld"><label>Vorschau (Reihenfolge wie im Fenster sortiert)</label><div class="vsbox"><table class="vs"><thead><tr><th>Bisher</th><th></th><th>Neu</th></tr></thead><tbody id="sVs"></tbody></table></div></div>
+    <datalist id="sNamen"></datalist>
+  </div>`);
+  const d = dialog(`${ikon('serie')} ${liste.length > 1 ? `Serienumbenennung – ${liste.length} Dateien` : 'Umbenennen mit Vorlage'}`, el, [
+    { text: 'Muster merken', aktion: async () => { const m = $('#sMuster', el).value; if (!S.meta.muster.includes(m)) { S.meta.muster.unshift(m); S.meta.muster = S.meta.muster.slice(0, 12); await post('api/meta', { muster: S.meta.muster }); zeichneMuster(); melde('Muster gemerkt.'); } } },
+    { text: 'Abbrechen' },
+    { text: 'Umbenennen', klasse: 'primaer', aktion: async (zu, b) => {
+      const ae = berechne().filter(x => x.neu !== x.alt && !x.konflikt).map(x => ({ pfad: x.pfad, neu: x.neu }));
+      if (berechne().some(x => x.konflikt)) return melde('Bitte erst die rot markierten Namen klären.', 'fehler');
+      if (!ae.length) return zu();
+      b.disabled = true; localStorage.setItem('ab.serie', JSON.stringify(Object.assign({}, st, { text: '' })));
+      try { const r = await post('api/umbenennen', { aenderungen: ae }); meldeErgebnis(r, 'umbenannt'); zu(); await lade(i); } catch (e) { melde(e.message, 'fehler'); b.disabled = false; }
+    } }
+  ], 'breit');
+  // Felder befüllen
+  const bind = (id, k, typ) => { const x = $(id, el); if (typ === 'cb') x.checked = st[k]; else x.value = st[k]; x.addEventListener('input', () => { st[k] = typ === 'cb' ? x.checked : typ === 'n' ? +x.value : x.value; zeichne(); }); x.addEventListener('change', () => { st[k] = typ === 'cb' ? x.checked : typ === 'n' ? +x.value : x.value; zeichne(); }); };
+  bind('#sText', 'text'); bind('#sDatumQ', 'datumQuelle'); bind('#sMuster', 'muster'); bind('#sStart', 'start', 'n'); bind('#sStellen', 'stellen', 'n'); bind('#sSchreib', 'schreib');
+  bind('#sSuchen', 'suchen'); bind('#sErsetzen', 'ersetzen'); bind('#sRegex', 'regex', 'cb'); bind('#sLeer', 'leer', 'cb'); bind('#sEndung', 'endung', 'cb');
+  const arten = $('#sArten', el);
+  const zeichneArten = () => {
+    arten.innerHTML = S.meta.dokumentarten.map(a => `<span class="chip ${a === st.art ? 'an' : ''}" data-a="${esc(a)}">${esc(a)}</span>`).join('') + `<span class="chip" data-bearbeiten="1" title="Liste bearbeiten">✎ Liste bearbeiten</span>`;
+  };
+  arten.onclick = ev => {
+    const c = ev.target.closest('.chip'); if (!c) return;
+    if (c.dataset.bearbeiten) return artenBearbeiten(() => { zeichneArten(); zeichne(); });
+    st.art = st.art === c.dataset.a ? '' : c.dataset.a; zeichneArten(); zeichne();
+  };
+  $$('[data-t]', el).forEach(c => c.onclick = () => { const m = $('#sMuster', el); const p = m.selectionStart ?? m.value.length; m.value = m.value.slice(0, p) + c.dataset.t + m.value.slice(m.selectionEnd ?? p); st.muster = m.value; m.focus(); zeichne(); });
+  const zeichneMuster = () => { const ml = $('#sMusterListe', el); ml.innerHTML = S.meta.muster.length ? '<span style="font-size:12px;color:var(--muted);align-self:center">Gemerkt:</span>' + S.meta.muster.map(m => `<span class="chip" data-m="${esc(m)}"><code>${esc(m)}</code></span>`).join('') : ''; $$('[data-m]', ml).forEach(c => c.onclick = () => { st.muster = c.dataset.m; $('#sMuster', el).value = st.muster; zeichne(); }); };
+  // frühere freie Namen als Vorschläge
+  const namen = JSON.parse(localStorage.getItem('ab.namen') || '[]'); $('#sNamen', el).innerHTML = namen.map(n => `<option value="${esc(n)}">`).join('');
+  $('#sText', el).addEventListener('change', () => { const t = st.text.trim(); if (t && !namen.includes(t)) { namen.unshift(t); localStorage.setItem('ab.namen', JSON.stringify(namen.slice(0, 200))); } });
+
+  function berechne() {
+    const neu = liste.map((e, k) => {
+      const x = e.ordner ? '' : endung(e.name); const basis = x ? e.name.slice(0, -(x.length + 1)) : e.name;
+      const dq = st.datumQuelle === 'geaendert' ? e.geaendert : st.datumQuelle === 'erstellt' ? e.erstellt : Date.now();
+      const dt = new Date(dq);
+      let n = (st.muster || '{name}')
+        .replace(/\{name\}/g, basis).replace(/\{text\}/g, st.text.trim()).replace(/\{art\}/g, st.art)
+        .replace(/\{datum\}/g, iso(dq)).replace(/\{jahr\}/g, dt.getFullYear()).replace(/\{monat\}/g, String(dt.getMonth() + 1).padStart(2, '0'))
+        .replace(/\{ordner\}/g, basename(dirname(e.pfad)) || '').replace(/\{nr\}/g, String((+st.start || 0) + k).padStart(+st.stellen || 1, '0'));
+      if (st.suchen) { try { n = st.regex ? n.replace(new RegExp(st.suchen, 'g'), st.ersetzen) : n.split(st.suchen).join(st.ersetzen); } catch (er) {} }
+      n = n.replace(/__+/g, '_').replace(/^[_\- ]+|[_\- ]+$/g, '').replace(/[_ ]-[_ ]|_ | _/g, m => m.trim() || '_');
+      if (st.schreib === 'klein') n = n.toLocaleLowerCase('de'); else if (st.schreib === 'gross') n = n.toLocaleUpperCase('de'); else if (st.schreib === 'titel') n = n.replace(/(^|[\s_\-])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('de'));
+      if (st.leer) n = n.replace(/\s+/g, '_');
+      n = n.replace(/[\\/:*?"<>|]/g, '-').trim() || basis;
+      if (x && st.endung) n += '.' + x;
+      return { pfad: e.pfad, alt: e.name, neu: n };
+    });
+    const geplant = new Map(); const bleiben = new Set(f.eintraege.filter(e => !liste.includes(e)).map(e => e.name.toLowerCase()));
+    for (const r of neu) { const k = r.neu.toLowerCase(); if (geplant.has(k) || bleiben.has(k)) r.konflikt = true; geplant.set(k, r); }
+    return neu;
+  }
+  function zeichne() {
+    const r = berechne();
+    $('#sVs', el).innerHTML = r.map(x => `<tr class="${x.neu === x.alt ? 'gleich' : ''} ${x.konflikt ? 'konflikt' : ''}"><td title="${esc(x.alt)}">${esc(x.alt)}</td><td>→</td><td class="neu" title="${esc(x.neu)}">${esc(x.neu)}${x.konflikt ? ' ⚠ doppelt' : ''}</td></tr>`).join('');
+    const n = r.filter(x => x.neu !== x.alt).length, k = r.filter(x => x.konflikt).length;
+    d.links.textContent = k ? `${k} Namen doppelt – bitte {nr} ins Muster aufnehmen.` : `${n} von ${r.length} werden umbenannt.`;
+  }
+  zeichneArten(); zeichneMuster(); zeichne(); setTimeout(() => $('#sText', el).focus(), 30);
+}
+function artenBearbeiten(fertig) {
+  const ta = h(`<textarea rows="12" style="width:100%"></textarea>`); ta.value = S.meta.dokumentarten.join('\n');
+  dialog('Dokumentarten bearbeiten', ta, [{ text: 'Abbrechen' }, { text: 'Speichern', klasse: 'primaer', aktion: async zu => { S.meta.dokumentarten = [...new Set(ta.value.split('\n').map(s => s.trim()).filter(Boolean))]; await post('api/meta', { dokumentarten: S.meta.dokumentarten }); zu(); fertig(); } }], 'klein');
+  const hinweis = h('<p style="font-size:12px;color:var(--muted);margin:6px 0 0">Eine Dokumentart pro Zeile.</p>'); ta.after(hinweis);
+}
+
+// ---------- Einfärben ----------
+const PALETTE = [['Windows-Gelb', '#F4C542'], ['Gelb', '#FDD835'], ['Bernstein', '#FFB300'], ['Orange', '#FB8C00'], ['Rotorange', '#F4511E'], ['Rot', '#E53935'], ['Dunkelrot', '#A31515'], ['Pink', '#D81B60'], ['Lila', '#8E24AA'], ['Violett', '#5E35B1'], ['Indigo', '#3949AB'], ['Blau', '#1E88E5'], ['Hellblau', '#039BE5'], ['Türkis', '#00ACC1'], ['Petrol', '#00897B'], ['Grün', '#43A047'], ['Hellgrün', '#7CB342'], ['Oliv', '#827717'], ['Braun', '#6D4C41'], ['Grau', '#757575'], ['Blaugrau', '#546E7A'], ['Anthrazit', '#37474F'], ['Schwarz', '#212121'], ['Hellgrau', '#CFD8DC']];
+const STANDARD_VORLAGEN = [{ name: 'Personal', farbe: '#1E88E5', symbol: '👥' }, { name: 'Verträge', farbe: '#5E35B1', symbol: '📄' }, { name: 'Kunden', farbe: '#00897B', symbol: '👤' }, { name: 'Angebote', farbe: '#FB8C00', symbol: '🏷️' }, { name: 'Rechnungen', farbe: '#43A047', symbol: '🧮' }, { name: 'Schulungen', farbe: '#FDD835', symbol: '🎓' }, { name: 'Sicherheit', farbe: '#E53935', symbol: '🛡️' }, { name: 'Wichtig', farbe: '#D81B60', symbol: '⭐' }, { name: 'Erledigt', farbe: '#757575', symbol: '✔' }, { name: 'Archiv', farbe: '#6D4C41', symbol: '📚' }];
+const SYMBOLE = ['', '⭐', '❗', '✔', '❌', '🔒', '📌', '📁', '📄', '📊', '📷', '🎵', '🎬', '💶', '🧾', '📦', '🏠', '🚗', '✈️', '🏥', '🎓', '👥', '👤', '📞', '✉️', '🗓️', '⏳', '🔧', '💡', '🛡️', '❤️', '🌱', '🔥', '🏷️', '📚', '🧮', '⚠️', '🗑️'];
+async function setzeFarbe(liste, v) {
+  if (!liste.length) return;
+  await post('api/farbe', { pfade: liste.map(e => e.pfad), farbe: v ? v.farbe : null, symbol: v?.symbol || '', notiz: v?.notiz || '' });
+  melde(v ? `${liste.length} eingefärbt (${v.name || v.farbe}).` : 'Farbe entfernt.');
+  ladeAlle(); ladeOrte();
+}
+function farbDialog(liste) {
+  if (!liste.length) return melde('Erst Ordner oder Dateien auswählen.');
+  const erst = liste[0].farbe || {};
+  const st = { farbe: erst.farbe || '#1E88E5', symbol: erst.symbol || '', notiz: erst.notiz || '' };
+  const el = h(`<div>
+    <div class="feld"><label>Vorlagen – Klick übernimmt, Rechtsklick für mehr</label><div class="vorlagen" id="fVorl"></div></div>
+    <div class="feld"><label>Farbe</label><div class="palette" id="fPal"></div>
+      <div class="reihe" style="margin-top:6px;align-items:center"><button id="fEigen">Eigene Farbe …</button><input type="text" id="fHex" style="width:110px;font-family:Consolas,monospace" maxlength="7"></div></div>
+    <div class="feld"><label>Symbol auf dem Ordner</label><div class="symbole" id="fSym"></div>
+      <div class="reihe" style="margin-top:6px;align-items:center"><input type="text" id="fText" maxlength="4" placeholder="Kürzel (max. 4), z. B. HR" style="width:220px"><span style="font-size:12px;color:var(--muted)">Emoji-Auswahl: Windows-Taste + Punkt</span></div></div>
+    <div class="feld"><label>Beschreibung (erscheint beim Darüberfahren)</label><input type="text" id="fNotiz" maxlength="300"></div>
+    <div class="feld"><label>Vorschau</label><div class="farbvorschau" id="fVs"></div></div>
+  </div>`);
+  const d = dialog(`${ikon('farbe')} Einfärben – ${liste.length === 1 ? esc(liste[0].name) : liste.length + ' Elemente'}`, el, [
+    { text: 'Als Vorlage speichern …', aktion: () => vorlageSpeichern() },
+    { text: 'Farbe entfernen', klasse: 'gefahr', aktion: async zu => { zu(); setzeFarbe(liste, null); } },
+    { text: 'Abbrechen' },
+    { text: `Auf ${liste.length} ${liste.length === 1 ? 'Element' : 'Elemente'} anwenden`, klasse: 'primaer', aktion: async zu => { zu(); setzeFarbe(liste, Object.assign({ name: '' }, st)); } }
+  ]);
+  d.links.innerHTML = `<span title="Im Entwurf wirkt die Farbe im AB-Dateibrowser. Die Übertragung in den Windows-Explorer (desktop.ini) folgt als nächster Schritt.">ⓘ Wirkt im AB-Dateibrowser</span>`;
+  const pal = $('#fPal', el), sym = $('#fSym', el);
+  pal.innerHTML = PALETTE.map(([n, c]) => `<button title="${n} ${c}" data-c="${c}" style="background:${c}"></button>`).join('');
+  pal.onclick = ev => { const b = ev.target.closest('[data-c]'); if (b) { st.farbe = b.dataset.c; zeichne(); } };
+  sym.innerHTML = SYMBOLE.map(s => `<button data-s="${esc(s)}" title="${s ? '' : 'Kein Symbol'}">${s || '∅'}</button>`).join('');
+  sym.onclick = ev => { const b = ev.target.closest('[data-s]'); if (b) { st.symbol = b.dataset.s; $('#fText', el).value = ''; zeichne(); } };
+  $('#fText', el).oninput = ev => { st.symbol = ev.target.value.trim(); zeichne(); };
+  $('#fNotiz', el).value = st.notiz; $('#fNotiz', el).oninput = ev => st.notiz = ev.target.value;
+  const hex = $('#fHex', el); const hexUeb = () => { const v = hex.value.trim(); if (/^#?[0-9a-f]{6}$/i.test(v)) { st.farbe = (v[0] === '#' ? v : '#' + v).toUpperCase(); zeichne(); } };
+  hex.onkeydown = ev => { if (ev.key === 'Enter') hexUeb(); }; hex.onblur = hexUeb;
+  $('#fEigen', el).onclick = () => { const w = $('#farbwahl'); w.value = st.farbe; w.oninput = () => { st.farbe = w.value.toUpperCase(); zeichne(); }; w.click(); };
+  function zeichneVorlagen() {
+    const v = $('#fVorl', el); v.innerHTML = '';
+    S.meta.vorlagen.forEach((x, k) => {
+      const b = h(`<button title="${esc(x.farbe)}">${ordnerSvg(x.farbe, x.symbol, 24)} ${esc(x.name)}</button>`);
+      b.onclick = () => { Object.assign(st, { farbe: x.farbe, symbol: x.symbol || '', notiz: x.notiz || st.notiz }); $('#fNotiz', el).value = st.notiz; zeichne(); };
+      b.oncontextmenu = ev => { ev.preventDefault(); schliesseMenue(); baueMenue([
+        { text: 'Direkt anwenden', ik: ikon('farbe'), aktion: () => { d.zu(); setzeFarbe(liste, x); } },
+        { text: 'Umbenennen …', ik: ikon('stift'), aktion: async () => { const n = await eingabe('Neuer Name der Vorlage', x.name); if (n) { x.name = n; post('api/meta', { vorlagen: S.meta.vorlagen }); zeichneVorlagen(); } } },
+        { text: 'Vorlage löschen', ik: ikon('x'), gefahr: true, aktion: () => { S.meta.vorlagen.splice(k, 1); post('api/meta', { vorlagen: S.meta.vorlagen }); zeichneVorlagen(); } }], ev.clientX, ev.clientY); };
+      v.append(b);
+    });
+  }
+  async function vorlageSpeichern() {
+    const n = await eingabe('Name der neuen Vorlage'); if (!n) return;
+    const alt = S.meta.vorlagen.find(v => v.name.toLowerCase() === n.toLowerCase());
+    if (alt && !await frage(`„${alt.name}“ gibt es schon. Überschreiben?`, 'Überschreiben')) return;
+    if (alt) Object.assign(alt, st); else S.meta.vorlagen.push(Object.assign({ name: n.trim() }, st));
+    post('api/meta', { vorlagen: S.meta.vorlagen }); zeichneVorlagen(); melde('Vorlage gespeichert.');
+  }
+  function zeichne() {
+    $$('[data-c]', pal).forEach(b => b.classList.toggle('an', b.dataset.c.toLowerCase() === st.farbe.toLowerCase()));
+    $$('[data-s]', sym).forEach(b => b.classList.toggle('an', b.dataset.s === st.symbol));
+    hex.value = st.farbe;
+    $('#fVs', el).innerHTML = `${ordnerSvg(st.farbe, st.symbol, 128)}${ordnerSvg(st.farbe, st.symbol, 48)}${ordnerSvg(st.farbe, st.symbol, 32)}${ordnerSvg(st.farbe, st.symbol, 16)}<div class="dunkel">${ordnerSvg(st.farbe, st.symbol, 48)}${ordnerSvg(st.farbe, st.symbol, 32)}${ordnerSvg(st.farbe, st.symbol, 16)}</div>`;
+  }
+  if (st.symbol && !SYMBOLE.includes(st.symbol)) $('#fText', el).value = st.symbol;
+  zeichneVorlagen(); zeichne();
+}
+
+// ---------- Papierkorb ----------
+async function papierkorbDialog() {
+  const el = h('<div><div class="vsbox" style="max-height:420px"><table class="vs"><thead><tr><th style="width:24px"><input type="checkbox" id="pkAlle"></th><th>Name</th><th>Ursprünglicher Ort</th><th>Gelöscht</th><th>Größe</th></tr></thead><tbody id="pkL"></tbody></table></div></div>');
+  const d = dialog(`${ikon('korb')} Papierkorb des AB-Dateibrowsers`, el, [
+    { text: 'Ausgewählte endgültig löschen', klasse: 'gefahr', aktion: async () => { const ids = gew(); if (!ids.length || !await frage(`${ids.length} Elemente endgültig löschen?`, 'Endgültig löschen', true)) return; await post('api/papierkorb/endgueltig', { ids }); fuelle(); ladeOrte(); } },
+    { text: 'Schließen' },
+    { text: 'Wiederherstellen', klasse: 'primaer', aktion: async () => { const ids = gew(); if (!ids.length) return; try { await post('api/papierkorb/wiederherstellen', { ids }); melde(`${ids.length} wiederhergestellt.`); fuelle(); ladeAlle(); ladeOrte(); } catch (e) { melde(e.message, 'fehler'); } } }
+  ], 'breit');
+  d.links.textContent = 'Gelöschtes landet hier und kann wiederhergestellt werden.';
+  const gew = () => $$('#pkL input:checked', el).map(c => c.value);
+  $('#pkAlle', el).onchange = ev => $$('#pkL input', el).forEach(c => c.checked = ev.target.checked);
+  async function fuelle() {
+    const r = await get('api/papierkorb');
+    $('#pkL', el).innerHTML = r.eintraege.map(e => `<tr><td><input type="checkbox" value="${esc(e.id)}"></td><td>${e.ordner ? ordnerSvg(e.farbe?.farbe, '', 16) : dateiSvg(e.name, 16)} ${esc(e.name)}</td><td title="${esc(e.herkunft)}">${esc(dirname(e.herkunft))}</td><td>${fDatum(e.geloescht)}</td><td>${fGroesse(e.groesse)}</td></tr>`).join('') || '<tr><td colspan="5" class="leer">Der Papierkorb ist leer.</td></tr>';
+  }
+  fuelle();
+}
+
+// ---------- Über / Hilfe ----------
+function ueberDialog() {
+  dialog('Über', `<div class="ueber"><img class="logo-bild" src="logo-ab.png" alt="Logo Andreas Beyer">
+    <p style="font-size:18px;color:var(--text);font-weight:700;margin-bottom:2px">AB-Dateibrowser</p>
+    <p>Explorer für Dateien aller Art · Version ${esc(INFO.version || '0.1 (Entwurf)')}</p>
+    <p style="margin-top:14px">Entwicklung und Konzept: <b>Andreas Beyer</b></p>
+    <p style="font-size:12px;margin-top:14px">© ${new Date().getFullYear()} Andreas Beyer · Alle Rechte vorbehalten.<br>Läuft lokal auf diesem Rechner. Es werden keine Daten ins Internet übertragen.</p></div>`, [{ text: 'Schließen', klasse: 'primaer' }], 'klein');
+}
+function hilfeDialog() {
+  const k = [['Doppelklick / Enter', 'Ordner öffnen, Datei mit Standardprogramm öffnen'], ['F2', 'Umbenennen (bei mehreren: Serienumbenennung)'], ['Entf', 'In den Papierkorb'], ['Umsch+Entf', 'Endgültig löschen'], ['Strg+C / X / V', 'Kopieren / Ausschneiden / Einfügen'], ['Strg+A', 'Alles auswählen'], ['Strg / Umsch + Klick', 'Mehrere auswählen'], ['Ziehen', 'Verschieben (mit Strg: kopieren) – auch in andere Fenster, Ordner, Favoriten'], ['Strg+T / Strg+W', 'Fenster öffnen / schließen'], ['Tab', 'Zum nächsten Fenster wechseln'], ['Alt+← / Alt+→ / Alt+↑', 'Zurück / Vor / Übergeordneter Ordner'], ['Rücktaste', 'Übergeordneter Ordner'], ['F5', 'Aktualisieren'], ['Strg+Umsch+N', 'Neuer Ordner'], ['Strg+P', 'Vorschau ein/aus'], ['Strg+F', 'Filter im aktiven Fenster']];
+  dialog(`${ikon('hilfe')} Bedienung`, `<table class="hilfe-tab">${k.map(([a, b]) => `<tr><td><kbd>${esc(a)}</kbd></td><td>${esc(b)}</td></tr>`).join('')}</table><p style="font-size:12px;color:var(--muted)">Rechtsklick auf Dateien, Ordner oder freie Fläche zeigt alle Funktionen.</p>`, [{ text: 'Schließen', klasse: 'primaer' }]);
+}
+
+// ---------- Tastatur ----------
+document.addEventListener('keydown', ev => {
+  if ($('.dlg-hg')) return;
+  const t = ev.target; const tippt = t.matches('input,textarea,select');
+  const i = S.aktiv, f = aktivesFenster(); if (!f) return;
+  const strg = ev.ctrlKey || ev.metaKey;
+  if (ev.key === 'F1') { ev.preventDefault(); return hilfeDialog(); }
+  if (strg && ev.key.toLowerCase() === 't') { ev.preventDefault(); return fensterHinzu(); }
+  if (strg && ev.key.toLowerCase() === 'w') { ev.preventDefault(); return schliesseFenster(i); }
+  if (strg && ev.key.toLowerCase() === 'p') { ev.preventDefault(); return $('#knVorschau').click(); }
+  if (strg && ev.key.toLowerCase() === 'f') { ev.preventDefault(); return $('.filter', paneEl(i))?.focus(); }
+  if (ev.key === 'F5') { ev.preventDefault(); return lade(i, true); }
+  if (tippt) { if (ev.key === 'Escape') t.blur(); return; }
+  if (ev.key === 'Tab') { ev.preventDefault(); setzeAktiv((i + (ev.shiftKey ? S.fenster.length - 1 : 1)) % S.fenster.length); return; }
+  if (ev.altKey && ev.key === 'ArrowLeft') { ev.preventDefault(); return $('[data-a=zurueck]', paneEl(i)).click(); }
+  if (ev.altKey && ev.key === 'ArrowRight') { ev.preventDefault(); return $('[data-a=vor]', paneEl(i)).click(); }
+  if ((ev.altKey && ev.key === 'ArrowUp') || ev.key === 'Backspace') { ev.preventDefault(); return $('[data-a=hoch]', paneEl(i)).click(); }
+  if (ev.key === 'F2') { ev.preventDefault(); return umbenennenStart(i); }
+  if (ev.key === 'Delete') { ev.preventDefault(); return loeschen(i, ev.shiftKey); }
+  if (ev.key === 'Enter') { const g = gewaehlte(f); if (g.length === 1) oeffne(i, g[0]); return; }
+  if (strg && ev.shiftKey && ev.key.toLowerCase() === 'n') { ev.preventDefault(); return neuerOrdner(i); }
+  if (strg && ev.key.toLowerCase() === 'a') { ev.preventDefault(); f.auswahl = new Set(sichtbare(f).map(e => e.pfad)); aktualisiereAuswahl(i); return zeigeVorschau(); }
+  if (strg && ev.key.toLowerCase() === 'c') { ev.preventDefault(); return kopieren(i, false); }
+  if (strg && ev.key.toLowerCase() === 'x') { ev.preventDefault(); return kopieren(i, true); }
+  if (strg && ev.key.toLowerCase() === 'v') { ev.preventDefault(); return einfuegen(i); }
+  if (['ArrowDown', 'ArrowUp', 'Home', 'End', 'ArrowLeft', 'ArrowRight'].includes(ev.key)) {
+    const l = sichtbare(f).map(e => e.pfad); if (!l.length) return; ev.preventDefault();
+    let k = l.indexOf(f.fokus);
+    const spalten = f.ansicht === 'kacheln' ? Math.max(1, Math.round($('.liste', paneEl(i)).clientWidth / ($('.kachel', paneEl(i))?.offsetWidth + 6 || 120))) : 1;
+    if (ev.key === 'ArrowDown') k = Math.min(l.length - 1, k + spalten); else if (ev.key === 'ArrowUp') k = Math.max(0, k < 0 ? 0 : k - spalten);
+    else if (ev.key === 'ArrowRight' && f.ansicht === 'kacheln') k = Math.min(l.length - 1, k + 1); else if (ev.key === 'ArrowLeft' && f.ansicht === 'kacheln') k = Math.max(0, k - 1);
+    else if (ev.key === 'Home') k = 0; else if (ev.key === 'End') k = l.length - 1; else return;
+    waehle(i, l[k], false, ev.shiftKey); sichtbarMachen(i, l[k]);
+    return;
+  }
+  // Tippen springt zum ersten passenden Namen
+  if (ev.key.length === 1 && !strg && !ev.altKey) {
+    S.tipp = (Date.now() - (S.tippZeit || 0) < 900 ? S.tipp || '' : '') + ev.key.toLowerCase(); S.tippZeit = Date.now();
+    const e = sichtbare(f).find(x => x.name.toLowerCase().startsWith(S.tipp)); if (e) { waehle(i, e.pfad); sichtbarMachen(i, e.pfad); }
+  }
+});
+
+// ---------- Spaltenbreiten ziehen ----------
+$$('.trenner').forEach(t => t.addEventListener('mousedown', ev => {
+  ev.preventDefault(); document.body.classList.add('ziehen');
+  const v = t.dataset.var, min = +t.dataset.min, max = +t.dataset.max, rechts = !!t.dataset.rechts;
+  const start = ev.clientX, alt = parseInt(getComputedStyle(document.documentElement).getPropertyValue(v)) || (rechts ? 360 : 220);
+  const mv = e => { const w = Math.max(min, Math.min(max, alt + (rechts ? start - e.clientX : e.clientX - start))); document.documentElement.style.setProperty(v, w + 'px'); };
+  const up = () => { document.body.classList.remove('ziehen'); removeEventListener('mousemove', mv); removeEventListener('mouseup', up); localStorage.setItem('ab' + v, document.documentElement.style.getPropertyValue(v)); };
+  addEventListener('mousemove', mv); addEventListener('mouseup', up);
+}));
+['--seite', '--vorschau'].forEach(v => { const w = localStorage.getItem('ab' + v); if (w) document.documentElement.style.setProperty(v, w); });
+
+// ---------- Kopfleiste ----------
+$('#knNeuesFenster').innerHTML = ikon('fensterNeu') + ' Fenster';
+$('#knNeuesFenster').onclick = () => fensterHinzu();
+$('#knVorschau').innerHTML = ikon('auge') + ' Vorschau';
+$('#knVorschau').onclick = ev => { const aus = document.body.classList.toggle('ohneVorschau'); ev.currentTarget.classList.toggle('an', !aus); localStorage.setItem('ab.vorschau', aus ? '0' : '1'); if (!aus) zeigeVorschau(); };
+if (localStorage.getItem('ab.vorschau') === '0') { document.body.classList.add('ohneVorschau'); $('#knVorschau').classList.remove('an'); }
+$('#knPapierkorb').innerHTML = ikon('korb'); $('#knPapierkorb').onclick = papierkorbDialog;
+$('#knTheme').innerHTML = ikon('mond');
+const thema = localStorage.getItem('ab.theme'); if (thema) document.documentElement.dataset.theme = thema;
+$('#knTheme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('ab.theme', t); };
+$('#knHilfe').innerHTML = ikon('hilfe'); $('#knHilfe').onclick = hilfeDialog;
+$('#markeKnopf').onclick = ueberDialog; $('#signatur').onclick = ueberDialog;
+$('#vGroesser').innerHTML = ikon('breiter');
+$('#vGroesser').onclick = () => { const r = document.documentElement; const w = parseInt(getComputedStyle(r).getPropertyValue('--vorschau')) || 360; r.style.setProperty('--vorschau', (w < 600 ? Math.min(innerWidth * .55, 900) : 360) + 'px'); };
+
+function speichereSitzung() { if (!DEMO) localStorage.setItem('ab.sitzung', JSON.stringify(S.fenster.map(f => f.pfad))); }
+
+// =====================================================================
+//  Beispieldaten (nur wenn kein Programm-Server antwortet)
+// =====================================================================
+const Demo = (() => {
+  const T = 86400000, jetzt = Date.now();
+  const fs = new Map(); // pfad -> {ordner, groesse, geaendert, erstellt, inhalt, art}
+  const pk = []; const farben = new Map();
+  let meta = { vorlagen: STANDARD_VORLAGEN.map(v => Object.assign({}, v)), dokumentarten: ['Urlaubsantrag', 'Urlaubstag', 'Krankmeldung', 'Stundenzettel', 'Arbeitsvertrag', 'Rechnung', 'Angebot', 'Lieferschein', 'Schriftverkehr', 'Foto', 'Sonstiges'], muster: ['{datum}_{art}_{text}', '{jahr}-{monat}_{art}_{nr}'], favoriten: [] };
+  const o = (p, tage = 3) => fs.set(p, { ordner: true, geaendert: jetzt - tage * T, erstellt: jetzt - (tage + 20) * T });
+  const d = (p, kb, tage, art, inhalt) => fs.set(p, { ordner: false, groesse: Math.round(kb * 1024), geaendert: jetzt - tage * T - Math.random() * T, erstellt: jetzt - (tage + 5) * T, art, inhalt });
+  const U = 'C:\\Benutzer\\Andreas';
+  ['C:\\', 'C:\\Benutzer', U, U + '\\Desktop', U + '\\Downloads', U + '\\Dokumente', U + '\\Bilder', U + '\\Dokumente\\Personal', U + '\\Dokumente\\Personal\\Urlaub 2026', U + '\\Dokumente\\Personal\\Krankmeldungen', U + '\\Dokumente\\Rechnungen', U + '\\Dokumente\\Verträge', U + '\\Dokumente\\Angebote', U + '\\Dokumente\\Archiv', U + '\\Dokumente\\Schulungen', U + '\\Bilder\\Baustelle Lindenstraße', U + '\\Bilder\\Firmenfeier 2026', 'D:\\', 'D:\\Scans', 'D:\\Scans\\Eingang', 'D:\\Sicherung'].forEach((p, k) => o(p, k % 9 + 1));
+  [['Dokumente\\Personal', '#1E88E5', '👥'], ['Dokumente\\Rechnungen', '#43A047', '🧮'], ['Dokumente\\Verträge', '#5E35B1', '📄'], ['Dokumente\\Angebote', '#FB8C00', '🏷️'], ['Dokumente\\Archiv', '#6D4C41', '📚'], ['Dokumente\\Schulungen', '#FDD835', '🎓'], ['Bilder\\Baustelle Lindenstraße', '#E53935', ''], ['Dokumente\\Personal\\Urlaub 2026', '#00ACC1', '2026']].forEach(([p, f, s]) => farben.set(U + '\\' + p, { farbe: f, symbol: s, notiz: '' }));
+  farben.set('D:\\Scans\\Eingang', { farbe: '#D81B60', symbol: '⭐', notiz: 'Hier kommen die Scans vom Kopierer an' });
+  const scans = ['Scan_20261218_0812.pdf', 'Scan_20261218_0815.pdf', 'Scan_20261218_0816.pdf', 'Scan_20261217_1603.pdf', 'Scan_20261217_1604.pdf', 'Scan_20261216_0930.pdf', 'Scan_20261215_1112.pdf'];
+  scans.forEach((n, k) => d('D:\\Scans\\Eingang\\' + n, 180 + k * 37, k * .7, 'pdf'));
+  d('D:\\Scans\\Eingang\\Kopierer-Protokoll.txt', 2, .2, 'txt', 'Kopierer Büro OG – Scan-Protokoll\n\n18.12.2026 08:12  7 Seiten  → Scan_20261218_0812.pdf\n18.12.2026 08:15  1 Seite   → Scan_20261218_0815.pdf\n18.12.2026 08:16  2 Seiten  → Scan_20261218_0816.pdf\n');
+  [['2026-12-01_Rechnung_Elektro Schmidt.pdf', 220], ['2026-12-05_Rechnung_Bürobedarf Klein.pdf', 96], ['2026-12-09_Rechnung_Telekom.pdf', 140], ['2026-11-28_Rechnung_Stadtwerke.pdf', 310], ['Übersicht Rechnungen 2026.xlsx', 42]].forEach(([n, kb], k) => d(U + '\\Dokumente\\Rechnungen\\' + n, kb, k * 4 + 2, n.endsWith('xlsx') ? 'xlsx' : 'pdf'));
+  [['2026-07-14_Urlaubsantrag_Müller Anna.pdf'], ['2026-08-02_Urlaubsantrag_Schulz Peter.pdf'], ['2026-10-20_Urlaubstag_Becker Lisa.pdf']].forEach(([n], k) => d(U + '\\Dokumente\\Personal\\Urlaub 2026\\' + n, 120, 30 + k * 12, 'pdf'));
+  d(U + '\\Dokumente\\Personal\\Mitarbeiterliste.xlsx', 28, 6, 'xlsx'); d(U + '\\Dokumente\\Personal\\Notizen Personalgespräch.docx', 34, 9, 'docx');
+  d(U + '\\Dokumente\\Verträge\\Mietvertrag Halle 2.pdf', 840, 200, 'pdf'); d(U + '\\Dokumente\\Verträge\\Wartungsvertrag Heizung.pdf', 410, 90, 'pdf');
+  d(U + '\\Dokumente\\Angebote\\Angebot 2026-117 Dachsanierung.docx', 64, 12, 'docx'); d(U + '\\Dokumente\\Angebote\\Angebot 2026-118 Fassade.docx', 58, 5, 'docx');
+  d(U + '\\Dokumente\\Schulungen\\Unterweisung Arbeitssicherheit.pptx', 4200, 40, 'pptx');
+  d(U + '\\Dokumente\\Einkaufsliste.txt', 1, 1, 'txt', 'Toner für Kopierer OG\nOrdner A4 breit (10 Stk.)\nKaffee\nBriefumschläge DIN lang');
+  d(U + '\\Dokumente\\Jahresplanung 2027.xlsx', 51, 2, 'xlsx');
+  const motive = [['Gerüst Nordseite', '#8fb3d9', '#c9b27a'], ['Dachstuhl', '#6f9fd8', '#a0744a'], ['Fassade fertig', '#9cc3e6', '#e8d9b5'], ['Materiallieferung', '#7fa8cf', '#8a8f96'], ['Abnahme', '#a5c8ea', '#d7c49e'], ['Team', '#89b4dd', '#7a9a5a']];
+  motive.forEach(([n, a, b], k) => d(`${U}\\Bilder\\Baustelle Lindenstraße\\IMG_20261${k < 3 ? '1' : '2'}0${k + 2}_${1000 + k * 37}.jpg`, 2300 + k * 210, 20 - k * 3, 'bild', [n, a, b]));
+  [['Bühne', '#2b2d5a', '#e0a040'], ['Buffet', '#3a2f4a', '#d07050'], ['Gruppenfoto', '#283a5a', '#c0c060']].forEach(([n, a, b], k) => d(`${U}\\Bilder\\Firmenfeier 2026\\Feier_${String(k + 1).padStart(3, '0')}.jpg`, 3100, 8, 'bild', [n, a, b]));
+  d(U + '\\Bilder\\Logo Firma.png', 48, 60, 'bild', ['Logo', '#ffffff', '#4f46e5']);
+  [['Unterlagen_Steuerberater.zip', 12400], ['Bedienungsanleitung Kopierer.pdf', 5300], ['Setup_Druckertreiber.exe', 88000], ['Formular Reisekosten.docx', 31], ['Lieferschein 4711.pdf', 160]].forEach(([n, kb], k) => d(U + '\\Downloads\\' + n, kb, k + .3, endung(n)));
+  d(U + '\\Desktop\\Wichtig – bitte lesen.txt', 1, .1, 'txt', 'Willkommen im AB-Dateibrowser!\n\nProbieren Sie:\n• Zweites Fenster öffnen (oben „Fenster“) und Dateien hinüberziehen\n• Mehrere PDFs markieren → F2 → Serienumbenennung\n• Rechtsklick auf einen Ordner → Einfärben\n• Entf → Papierkorb, mit „Rückgängig“ zurückholen');
+  d(U + '\\Desktop\\Telefonliste.xlsx', 18, 3, 'xlsx');
+  d('D:\\Sicherung\\Sicherung_2026-12-01.zip', 820000, 17, 'zip');
+
+  const lc = s => s.toLowerCase();
+  const kinder = p => [...fs.keys()].filter(k => k !== p && dirname(k) === p);
+  const unter = p => [...fs.keys()].filter(k => k === p || k.startsWith(p.endsWith('\\') ? p : p + '\\'));
+  const finde = p => [...fs.keys()].find(k => lc(k) === lc(p));
+  const frei = (ordner, name) => { let z = join(ordner, name); if (!finde(z)) return z; const x = name.lastIndexOf('.'); const b = x > 0 ? name.slice(0, x) : name, e = x > 0 ? name.slice(x) : ''; for (let i = 2; ; i++) { z = join(ordner, `${b} (${i})${e}`); if (!finde(z)) return z; } };
+  const umziehen = (von, nach, kopie) => {
+    for (const k of unter(von)) { const n = nach + k.slice(von.length); fs.set(n, Object.assign({}, fs.get(k), kopie ? { erstellt: Date.now() } : {})); if (farben.has(k)) farben.set(n, farben.get(k)); if (!kopie) { fs.delete(k); farben.delete(k); } }
+  };
+  const eintrag = p => { const x = fs.get(p); const e = { name: basename(p), pfad: p, ordner: x.ordner, groesse: x.ordner ? null : x.groesse, geaendert: x.geaendert, erstellt: x.erstellt }; if (farben.has(p)) e.farbe = farben.get(p); return e; };
+  const name = n => { if (!n || /[\\/:*?"<>|]/.test(n)) throw new Error(`„${n}“ enthält unzulässige Zeichen (\\ / : * ? " < > |).`); return n; };
+
+  function bildSvg([titel, himmel, boden]) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${himmel}"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs><rect width="400" height="300" fill="url(#h)"/><circle cx="320" cy="70" r="30" fill="#fff6c8" opacity=".9"/><path d="M0 210 L90 150 L170 200 L260 130 L400 205 V300 H0z" fill="${boden}" opacity=".75"/><rect x="120" y="120" width="110" height="110" fill="${boden}" stroke="#00000033"/><rect x="140" y="140" width="25" height="25" fill="#ffffff99"/><rect x="185" y="140" width="25" height="25" fill="#ffffff99"/><path d="M110 122 L175 80 L240 122z" fill="#7a4a3a"/><text x="16" y="288" font-family="Segoe UI,sans-serif" font-size="18" fill="#fff" stroke="#0005" stroke-width=".6">${esc(titel)}</text></svg>`;
+  }
+  function seite(titel, body) { return `<div class="seite" style="font-family:Segoe UI,sans-serif"><div style="display:flex;justify-content:space-between;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:14px"><b>Musterfirma GmbH</b><span style="color:#666;font-size:11px">Seite 1</span></div><h3 style="margin:0 0 10px">${esc(titel)}</h3>${body}</div>`; }
+  const vorschau = p => {
+    const x = fs.get(p); if (!x || x.ordner) return null; const n = basename(p);
+    if (x.art === 'bild') return `<div class="bildbox"><img src="${Demo.url(p)}" alt=""></div>`;
+    if (x.art === 'txt') return `<pre>${esc(x.inhalt || '')}</pre>`;
+    if (x.art === 'pdf') {
+      const m = /Rechnung_(.+)\.pdf/.exec(n), u = /(Urlaub\w*)_(.+)\.pdf/.exec(n);
+      if (m) return seite('Rechnung – ' + m[1], `<p>Rechnungsnummer: R-${Math.abs(n.length * 977) % 90000 + 10000}<br>Datum: ${n.slice(0, 10)}</p><table style="width:100%"><tr><th>Pos.</th><th>Leistung</th><th style="text-align:right">Betrag</th></tr><tr><td>1</td><td>Material laut Lieferschein</td><td style="text-align:right">412,50 €</td></tr><tr><td>2</td><td>Arbeitszeit 3,5 Std.</td><td style="text-align:right">227,50 €</td></tr><tr><td></td><td><b>Gesamt inkl. MwSt.</b></td><td style="text-align:right"><b>761,60 €</b></td></tr></table><p style="color:#888;font-size:11px;margin-top:30px">Beispiel-Dokument (Vorschau ohne Server)</p>`);
+      if (u) return seite(u[1].replace('tag', 'stag'), `<p>Name: <b>${esc(u[2])}</b></p><p>Zeitraum: siehe Antrag<br>Resturlaub: 14 Tage</p><p style="margin-top:40px">______________________<br><small>Unterschrift</small></p>`);
+      if (/^Scan_/.test(n)) return seite('Eingescanntes Dokument', `<p style="color:#555">Gescannt am ${n.slice(11, 13)}.${n.slice(9, 11)}.${n.slice(5, 9)} um ${n.slice(14, 16)}:${n.slice(16, 18)} Uhr</p><div style="height:14px;background:#eee;margin:8px 0;width:80%"></div><div style="height:14px;background:#eee;margin:8px 0;width:95%"></div><div style="height:14px;background:#eee;margin:8px 0;width:70%"></div><div style="height:14px;background:#eee;margin:8px 0;width:88%"></div><p style="margin-top:20px;color:#888;font-size:12px">Tipp: Mehrere Scans markieren, F2 drücken und mit Dokumentart + Name umbenennen.</p>`);
+      return seite(n.replace(/\.pdf$/i, ''), '<div style="height:12px;background:#eee;margin:8px 0;width:90%"></div><div style="height:12px;background:#eee;margin:8px 0;width:75%"></div><div style="height:12px;background:#eee;margin:8px 0;width:85%"></div>');
+    }
+    if (x.art === 'xlsx') return seite(n, `<table><tr><th></th><th>A</th><th>B</th><th>C</th></tr>${['Januar', 'Februar', 'März', 'April', 'Mai'].map((mo, k) => `<tr><th>${k + 1}</th><td>${mo}</td><td>${(1200 + k * 317).toLocaleString('de-DE')} €</td><td>${k % 2 ? 'offen' : 'erledigt'}</td></tr>`).join('')}</table>`);
+    if (x.art === 'docx') return seite(n.replace(/\.docx$/i, ''), '<p>Sehr geehrte Damen und Herren,</p><p>vielen Dank für Ihre Anfrage. Gerne unterbreiten wir Ihnen folgendes Angebot …</p><p>Mit freundlichen Grüßen</p>');
+    return null;
+  };
+  return {
+    url: p => { const x = fs.get(p); if (x && x.art === 'bild') return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(bildSvg(x.inhalt)); return 'data:text/plain;charset=utf-8,' + encodeURIComponent(x?.inhalt || ''); },
+    vorschau,
+    async anfrage(m, url, b) {
+      await new Promise(r => setTimeout(r, 40));
+      const [pfadteil, qs] = url.split('?'); const q = new URLSearchParams(qs || '');
+      const r = m + ' ' + pfadteil;
+      if (r === 'GET api/ich') return { version: '0.1 (Entwurf) · Beispieldaten', windows: true, demo: true };
+      if (r === 'GET api/orte') return { schnell: [['Desktop', 'Desktop', 'desktop'], ['Downloads', 'Downloads', 'download'], ['Dokumente', 'Dokumente', 'doku'], ['Bilder', 'Bilder', 'bild'], ['Andreas', '', 'haus']].map(([n, p, i]) => ({ name: n, pfad: p ? U + '\\' + p : U, ikon: i })), laufwerke: [{ name: 'Laufwerk C:', pfad: 'C:\\' }, { name: 'Laufwerk D:', pfad: 'D:\\' }], favoriten: meta.favoriten.length ? meta.favoriten : (meta.favoriten = [{ name: 'Scan-Eingang', pfad: 'D:\\Scans\\Eingang', farbe: '#D81B60', symbol: '⭐' }, { name: 'Rechnungen', pfad: U + '\\Dokumente\\Rechnungen', farbe: '#43A047', symbol: '🧮' }]) };
+      if (r === 'GET api/liste') { const p = finde(q.get('pfad')); if (!p || !fs.get(p).ordner) throw new Error('Ordner nicht gefunden: ' + q.get('pfad')); return { pfad: p, eintraege: kinder(p).map(eintrag) }; }
+      if (r === 'GET api/info') { const l = unter(q.get('pfad')).filter(k => k !== q.get('pfad')); return { ordner: l.filter(k => fs.get(k).ordner).length, dateien: l.filter(k => !fs.get(k).ordner).length, groesse: l.reduce((s, k) => s + (fs.get(k).groesse || 0), 0) }; }
+      if (r === 'GET api/meta') return meta;
+      if (r === 'POST api/meta') { Object.assign(meta, b); return { ok: true }; }
+      if (r === 'GET api/papierkorb') return { eintraege: pk.slice().sort((a, c) => c.geloescht - a.geloescht) };
+      if (r === 'POST api/ordner-neu' || r === 'POST api/datei-neu') { const z = frei(b.pfad, name(b.name || (r.endsWith('ordner-neu') ? 'Neuer Ordner' : 'Neues Textdokument.txt'))); if (r.endsWith('ordner-neu')) fs.set(z, { ordner: true, geaendert: Date.now(), erstellt: Date.now() }); else d(z, 0, 0, 'txt', ''); return { pfad: z }; }
+      if (r === 'POST api/farbe') { for (const p of b.pfade) b.farbe ? farben.set(p, { farbe: b.farbe, symbol: b.symbol, notiz: b.notiz }) : farben.delete(p); meta.favoriten.forEach(f => { if (b.pfade.includes(f.pfad)) { f.farbe = b.farbe; f.symbol = b.symbol; } }); return { ok: true }; }
+      if (r === 'POST api/umbenennen') {
+        const fehler = []; let ok = 0; const tmp = [];
+        for (const a of b.aenderungen) { try { name(a.neu); const z = join(dirname(a.pfad), a.neu); if (finde(z) && lc(z) !== lc(a.pfad) && !b.aenderungen.some(x => lc(x.pfad) === lc(z))) throw new Error('Existiert bereits: ' + a.neu); const t = a.pfad + '.~tmp'; umziehen(a.pfad, t); tmp.push([t, z]); } catch (e) { fehler.push(e.message); } }
+        for (const [t, z] of tmp) { umziehen(t, z); fs.get(z).geaendert = Date.now(); ok++; }
+        return { ok, fehler };
+      }
+      if (r === 'POST api/verschieben') {
+        const fehler = []; let ok = 0;
+        for (const v of b.quellen) { if (lc(b.ziel) === lc(v) || lc(b.ziel).startsWith(lc(v) + '\\')) { fehler.push('Ordner kann nicht in sich selbst: ' + basename(v)); continue; } if (!b.kopieren && lc(dirname(v)) === lc(b.ziel)) continue; umziehen(v, frei(b.ziel, basename(v)), b.kopieren); ok++; }
+        return { ok, fehler };
+      }
+      if (r === 'POST api/loeschen') { for (const p of b.pfade) { const id = Math.random().toString(36).slice(2); if (!b.endgueltig) pk.push({ id, name: basename(p), herkunft: p, ordner: fs.get(p).ordner, groesse: fs.get(p).groesse, geloescht: Date.now(), farbe: farben.get(p), daten: unter(p).map(k => [k, fs.get(k), farben.get(k)]) }); unter(p).forEach(k => { fs.delete(k); farben.delete(k); }); } return { ok: b.pfade.length, fehler: [] }; }
+      if (r === 'POST api/papierkorb/wiederherstellen') { for (const id of b.ids) { const e = pk.find(x => x.id === id); if (!e) continue; const z = frei(dirname(e.herkunft), e.name); for (const [k, v, fa] of e.daten) { const n = z + k.slice(e.herkunft.length); fs.set(n, v); if (fa) farben.set(n, fa); } pk.splice(pk.indexOf(e), 1); } return { ok: true }; }
+      if (r === 'POST api/papierkorb/endgueltig') { b.ids.forEach(id => { const k = pk.findIndex(x => x.id === id); if (k >= 0) pk.splice(k, 1); }); return { ok: true }; }
+      if (r === 'POST api/oeffnen') return { ok: true };
+      throw new Error('Im Beispiel nicht verfügbar.');
+    }
+  };
+})();
+
+// =====================================================================
+//  Start
+// =====================================================================
+(async () => {
+  try { const r = await fetch('api/ich'); INFO = await r.json(); if (!INFO.version) throw 0; } catch (e) { DEMO = true; INFO = await Demo.anfrage('GET', 'api/ich'); }
+  if (DEMO) { $('#demoHinweis').hidden = false; }
+  SEP = INFO.trenner || '\\';
+  try { S.meta = await get('api/meta'); } catch (e) {}
+  await ladeOrte();
+  let start = [];
+  if (DEMO) start = ['D:\\Scans\\Eingang', 'C:\\Benutzer\\Andreas\\Dokumente'];
+  else { try { start = JSON.parse(localStorage.getItem('ab.sitzung') || '[]'); } catch (e) {} if (!start.length) start = [S.orte.schnell?.find(o => o.name === 'Dokumente')?.pfad || INFO.home]; }
+  start.slice(0, 4).forEach(p => { const f = neuesFenster(p); f.verlauf = [p]; f.vi = 0; });
+  layoutFenster();
+  S.fenster.forEach((_, i) => lade(i));
+})();
+</script>
+</body>
+</html>
