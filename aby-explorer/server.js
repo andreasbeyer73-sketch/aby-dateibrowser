@@ -18,7 +18,7 @@ const zip = require('./zip');
 const eig = require('./eigenschaften');
 const volltext = require('./volltext');
 
-const VERSION = '0.5 (Entwurf)';
+const VERSION = '0.6 (Entwurf)';
 let PORT = parseInt(process.env.AB_PORT || '8091', 10);
 const WIN = process.platform === 'win32';
 const PROGRAMM = path.join(__dirname, 'programm');
@@ -71,9 +71,37 @@ meta.einst = Object.assign({ papierkorb: helferDa() ? 'windows' : 'eigen', explo
     console.log(`${l.length} Vorlagen aus „Ordner einfärben“ übernommen.`);
   } catch (e) { console.error('Vorlagen-Import:', e.message); }
 })();
+// Vorlagen des AB-Dateibrowsers auch dem Fenster „Ordner einfärben“ (Rechtsklick im Windows-Explorer) geben:
+// gleichnamige Einträge in %APPDATA%\OrdnerFarbe\vorlagen.txt werden aktualisiert, neue angehängt, andere bleiben.
+function vorlagenNachOrdnerFarbe() {
+  if (!WIN || !process.env.APPDATA) return;
+  try {
+    const ordner = path.join(process.env.APPDATA, 'OrdnerFarbe'), datei = path.join(ordner, 'vorlagen.txt');
+    const sauber = t => String(t || '').replace(/[\t\r\n]+/g, ' ');
+    const typ = { keins: 'Keins', glyph: 'Glyph', emoji: 'Emoji', text: 'Text' };
+    const sf = { auto: 'Auto', weiss: 'Weiss', dunkel: 'Dunkel', ton: 'Ton' };
+    const zeile = v => [sauber(v.name), /^#[0-9a-f]{6}$/i.test(v.farbe) ? v.farbe.toUpperCase() : '#F4C542', typ[symbolTyp(v.symbol)], zuCodes(v.symbol), sf[String(v.symbolfarbe || 'auto').toLowerCase()] || 'Auto', v.fett === false ? '0' : '1', sauber(v.notiz)].join('\t');
+    let alt = [];
+    if (fs.existsSync(datei)) alt = fs.readFileSync(datei, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(z => z && !z.startsWith('#'));
+    const ab = new Map(meta.vorlagen.filter(v => v && v.name).map(v => [v.name.toLowerCase(), v]));
+    const raus = alt.map(z => { const n = z.split('\t')[0].toLowerCase(); if (ab.has(n)) { const v = ab.get(n); ab.delete(n); return zeile(v); } return z; });
+    for (const v of ab.values()) raus.push(zeile(v));
+    fs.mkdirSync(ordner, { recursive: true });
+    fs.writeFileSync(datei, '\uFEFF# Name\tFarbe\tTyp\tSymbol\tSymbolfarbe\tFett\tTooltip\r\n' + raus.join('\r\n') + '\r\n', 'utf8');
+  } catch (e) { console.error('Vorlagen für „Ordner einfärben“:', e.message); }
+}
 function helfer(args) {
-  return new Promise(ok => {
-    execFile(HELFER, args, { windowsHide: true, encoding: 'utf8', maxBuffer: 4e6, timeout: 120000 }, (err, out, fehl) => {
+  // Lange Pfadlisten (Windows erlaubt höchstens 32 767 Zeichen je Befehlszeile) über eine Listendatei übergeben
+  let liste = null;
+  if (args.join(' ').length > 6000) {
+    const ab = args.indexOf('--') >= 0 ? args.indexOf('--') + 1 : 1;
+    liste = path.join(DATEN, `helfer-liste-${process.pid}-${Date.now()}.txt`);
+    fs.writeFileSync(liste, args.slice(ab).join('\r\n'), 'utf8');
+    args = args.slice(0, ab).concat('--liste=' + liste);
+  }
+  return new Promise(ok_ => {
+    const ok = r => { if (liste) fs.rm(liste, { force: true }, () => {}); ok_(r); };
+    execFile(HELFER, args, { windowsHide: true, encoding: 'utf8', maxBuffer: 4e6, timeout: 30 * 60000 }, (err, out, fehl) => {
       const zeilen = String(out || '').split(/\r?\n/).filter(Boolean).map(z => z.split('\t'));
       const fehler = zeilen.filter(z => z[0] === 'FEHLER').map(z => `${path.basename(z[1])}: ${z[2] || 'Fehler'}`);
       const ok_ = zeilen.filter(z => z[0] === 'OK').map(z => z[1]);
@@ -336,7 +364,7 @@ const api = {
   'GET /api/info': async q => ordnerInfo(pruefePfad(q.get('pfad'))),
   'GET /api/meta': async () => ({ vorlagen: meta.vorlagen, dokumentarten: meta.dokumentarten, muster: meta.muster }),
   'POST /api/meta': async b => {
-    if (Array.isArray(b.vorlagen)) meta.vorlagen = b.vorlagen.slice(0, 60);
+    if (Array.isArray(b.vorlagen)) { meta.vorlagen = b.vorlagen.slice(0, 60); setImmediate(vorlagenNachOrdnerFarbe); }
     if (Array.isArray(b.dokumentarten)) meta.dokumentarten = b.dokumentarten.map(String).filter(Boolean).slice(0, 200);
     if (Array.isArray(b.muster)) meta.muster = b.muster.slice(0, 40);
     if (Array.isArray(b.favoriten)) meta.favoriten = b.favoriten.filter(f => f && f.pfad).slice(0, 60);
@@ -565,6 +593,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 function starte() { server.listen(PORT, '127.0.0.1'); }
+if (WIN && !meta.vorlagenExportiert) setTimeout(() => { vorlagenNachOrdnerFarbe(); meta.vorlagenExportiert = true; speichereMeta(); }, 2000);
 server.on('listening', () => {
   const adr = `http://127.0.0.1:${PORT}`;
   console.log(`AB-Dateibrowser ${VERSION} – Entwickler: Andreas Beyer\nLäuft: ${adr}\nZum Beenden dieses Fenster schließen.`);

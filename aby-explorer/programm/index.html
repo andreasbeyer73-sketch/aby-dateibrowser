@@ -152,6 +152,16 @@ body.ziehen iframe{pointer-events:none}
 .kachel .punkt{position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px var(--panel)}
 .status{display:flex;gap:10px;padding:4px 10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);background:var(--panel2)}
 .status .r{margin-left:auto}
+.fehlerliste{max-height:220px;overflow:auto;font-size:12.5px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--panel2)}
+.fehlerliste div{padding:2px 0}
+.hinweis{font-size:12.5px;color:var(--muted)}
+.status .schieben{display:flex;gap:4px;align-items:center}
+.status .schieben button{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:6px;font-size:11.5px;font-weight:600;line-height:18px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer}
+.status .schieben button svg{width:14px;height:14px}
+.status .schieben button:not(:disabled){color:#fff;background:var(--accent);border-color:var(--accent)}
+.status .schieben button:not(:disabled):hover{filter:brightness(1.1)}
+.status .schieben button:disabled{opacity:.45;cursor:default}
+.pane.schiebeziel{outline:2px dashed var(--accent);outline-offset:-2px}
 .leer{padding:40px 20px;text-align:center;color:var(--muted)}
 .lade{padding:30px;text-align:center;color:var(--muted)}
 
@@ -539,7 +549,7 @@ function layoutFenster() {
         <span data-s="name">Name</span><span data-s="geaendert">Geändert</span><span data-s="typ">Typ</span><span data-s="groesse">Größe</span>
       </div>
       <div class="scroll"><div class="liste" tabindex="0"></div></div>
-      <div class="status"><span class="st1"></span><span class="r st2"></span></div>
+      <div class="status"><span class="st1"></span><span class="r st2"></span>${n > 1 ? '<span class="schieben"></span>' : ''}</div>
     </div>`);
     el.append(pane);
     verdrahteFenster(pane, f, i);
@@ -605,10 +615,39 @@ function zeichneFenster(i) {
 }
 function zeichneStatus(i) {
   const f = S.fenster[i], pane = paneEl(i); if (!pane) return;
-  const l = sichtbare(f), gew = f.eintraege.filter(e => f.auswahl.has(e.pfad));
+  const l = sichtbare(f), gew = gewaehlte(f);
   const gr = gew.reduce((s, e) => s + (e.groesse || 0), 0);
-  $('.st1', pane).textContent = `${l.length} Elemente${f.tief && f.suchErg ? (f.inhalt ? ` mit diesem Inhalt gefunden · ${f.suchInfo?.durchsucht || 0} Dokumente durchsucht` : ' gefunden (auch in Unterordnern)') + (f.suchUnvoll ? ', Suche gekürzt' : '') : ''}`;
+  $('.st1', pane).textContent = `${l.length} ${l.length === 1 ? 'Element' : 'Elemente'}${f.tief && f.suchErg ? (f.inhalt ? ` mit diesem Inhalt gefunden · ${f.suchInfo?.durchsucht || 0} Dokumente durchsucht` : ' gefunden (auch in Unterordnern)') + (f.suchUnvoll ? ', Suche gekürzt' : '') : ''}`;
   $('.st2', pane).textContent = gew.length ? `${gew.length} ausgewählt${gr ? ' · ' + fGroesse(gr) : ''}` : '';
+  zeichneSchieben(i, gew);
+}
+// ---------- Schiebe-Pfeile: Auswahl per Klick in ein anderes Fenster ----------
+function fensterLage(k, n) { return n === 4 ? { x: k % 2, y: Math.floor(k / 2) } : { x: k, y: 0 }; }
+function schiebeZiele(i) {
+  const n = S.fenster.length, a = fensterLage(i, n);
+  return S.fenster.map((o, k) => ({ o, k })).filter(z => z.k !== i).map(z => { const b = fensterLage(z.k, n); return { ...z, winkel: Math.round(Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI) }; });
+}
+function zeichneSchieben(i, gew) {
+  const pane = paneEl(i), box = pane && $('.schieben', pane); if (!box) return;
+  const f = S.fenster[i];
+  box.innerHTML = '';
+  schiebeZiele(i).forEach(({ o, k, winkel }) => {
+    const gleich = !o.pfad || gew.every(e => dirname(e.pfad) === o.pfad);
+    const b = h(`<button data-ziel="${k}">${ikon('pfeilR', `style="transform:rotate(${winkel}deg)"`)}${k + 1}</button>`);
+    b.disabled = !gew.length || gleich;
+    b.title = !gew.length ? `Dateien markieren, dann mit diesem Pfeil in Fenster ${k + 1} verschieben` : gleich ? `Fenster ${k + 1} zeigt denselben Ordner` : `${gew.length} markierte nach Fenster ${k + 1} („${basename(o.pfad) || o.pfad}“) verschieben – mit Strg+Klick kopieren`;
+    b.onclick = ev => { ev.stopPropagation(); schiebeNach(i, k, ev.ctrlKey || ev.metaKey); };
+    b.onmouseenter = () => paneEl(k)?.classList.add('schiebeziel');
+    b.onmouseleave = () => paneEl(k)?.classList.remove('schiebeziel');
+    box.append(b);
+  });
+}
+function schiebeNach(i, k, kopieren) {
+  const f = S.fenster[i], o = S.fenster[k]; if (!o || k === i) return;
+  const g = gewaehlte(f).filter(e => dirname(e.pfad) !== o.pfad && e.pfad !== o.pfad && !o.pfad.startsWith(e.pfad + SEP));
+  if (!g.length) return melde(`Nichts zu ${kopieren ? 'kopieren' : 'verschieben'}: Fenster ${k + 1} zeigt denselben Ordner oder einen Unterordner der Auswahl.`);
+  paneEl(k)?.classList.remove('schiebeziel');
+  uebertrage(g.map(e => e.pfad), o.pfad, kopieren);
 }
 function aktualisiereAuswahl(i) {
   const f = S.fenster[i], pane = paneEl(i);
@@ -696,7 +735,8 @@ function ladeBetroffene(...ordner) {
 }
 function setzeAktiv(i) { if (S.aktiv !== i) { S.aktiv = i; markiereAktiv(); zeigeVorschau(); } }
 function sichtbarMachen(i, p) { const z = $(`[data-p="${CSS.escape(p)}"]`, paneEl(i)); if (z) z.scrollIntoView({ block: 'nearest' }); }
-const gewaehlte = (f = aktivesFenster()) => f.eintraege.filter(e => f.auswahl.has(e.pfad));
+const angezeigt = f => f.tief && f.suchErg ? f.suchErg : f.eintraege;
+const gewaehlte = (f = aktivesFenster()) => angezeigt(f).filter(e => f.auswahl.has(e.pfad));
 
 // ---------- Ereignisse eines Fensters ----------
 function verdrahteFenster(pane, f, i) {
@@ -738,7 +778,7 @@ function verdrahteFenster(pane, f, i) {
   });
   liste.addEventListener('auxclick', ev => { if (ev.button !== 1) return; const z = ev.target.closest('[data-p]'); const e = z && f.eintraege.concat(f.suchErg || []).find(x => x.pfad === z.dataset.p); if (e?.ordner) { ev.preventDefault(); tabNeu(i, e.pfad); } });
   liste.addEventListener('mousedown', ev => { if (ev.button === 1) ev.preventDefault(); });
-  liste.addEventListener('dblclick', ev => { const z = ev.target.closest('[data-p]'); if (z) oeffne(i, f.eintraege.find(e => e.pfad === z.dataset.p)); });
+  liste.addEventListener('dblclick', ev => { const z = ev.target.closest('[data-p]'); if (z) oeffne(i, angezeigt(f).find(e => e.pfad === z.dataset.p)); });
   liste.addEventListener('contextmenu', ev => {
     ev.preventDefault(); setzeAktiv(i);
     const z = ev.target.closest('[data-p]');
@@ -838,12 +878,20 @@ async function loeschen(i, endgueltig) {
   if (endgueltig && !await frage(`${g.length === 1 ? `„${g[0].name}“` : g.length + ' Elemente'} endgültig löschen? Das lässt sich nicht rückgängig machen.`, 'Endgültig löschen', true)) return;
   try {
     const r = await post('api/loeschen', { pfade: g.map(e => e.pfad), endgueltig: !!endgueltig });
-    if (r.fehler.length) meldeErgebnis(r, 'gelöscht');
+    if (r.fehler.length) loeschFehler(r, endgueltig);
     else if (r.windows) melde(`${r.ok} ${r.ok === 1 ? 'Element' : 'Elemente'} in den Windows-Papierkorb gelegt. Wiederherstellen dort über den Windows-Papierkorb.`);
     else melde(`${r.ok} ${r.ok === 1 ? 'Element' : 'Elemente'} ${endgueltig ? 'endgültig gelöscht' : 'in den Papierkorb gelegt'}.`, '', endgueltig ? null : { text: 'Rückgängig', aktion: rueckgaengig });
     if (!endgueltig && r.ids?.length) merkeRueck(`${r.ids.length} gelöscht`, { typ: 'loeschen', ids: r.ids });
     ladeBetroffene(f.pfad); ladeOrte();
   } catch (e) { melde(e.message, 'fehler'); }
+}
+function loeschFehler(r, endgueltig) {
+  const schutz = r.fehler.some(t => /Zugriff verweigert|EPERM|EACCES|Rechte/i.test(t));
+  dialog(`${ikon('korb')} ${r.ok ? `${r.ok} gelöscht, ` : ''}${r.fehler.length} nicht gelöscht`,
+    `<p>${r.ok ? `${r.ok} ${r.ok === 1 ? 'Element wurde' : 'Elemente wurden'} ${endgueltig ? 'endgültig gelöscht' : 'in den Papierkorb gelegt'}. ` : ''}Diese ${r.fehler.length === 1 ? 'Datei blieb' : 'Dateien blieben'} unverändert:</p>
+     <div class="fehlerliste">${r.fehler.map(t => `<div>${esc(t)}</div>`).join('')}</div>
+     ${schutz ? '<p class="hinweis">Windows hat den Zugriff verweigert. Häufige Gründe: fehlende Rechte im Ordner, die Datei ist in einem anderen Programm geöffnet, oder eine Schutzsoftware (z. B. „Überwachter Ordnerzugriff“ von Microsoft Defender oder der Virenschutz der Firma) erlaubt dem AB-Dateibrowser das Löschen dort nicht. Im Firmennetz kann die IT den AB-Dateibrowser freigeben.</p>' : ''}`,
+    [{ text: 'OK', klasse: 'primaer' }]);
 }
 function kopieren(i, aus) { const g = gewaehlte(S.fenster[i]); if (!g.length) return; S.ablage = { pfade: g.map(e => e.pfad), kopieren: !aus }; melde(`${g.length} ${aus ? 'ausgeschnitten' : 'kopiert'} – mit Strg+V im Zielordner einfügen.`); S.fenster.forEach((_, k) => zeichneFenster(k)); }
 async function einfuegen(i, ziel) {
@@ -921,6 +969,7 @@ function kontextmenue(x, y, i) {
     { text: 'In neuen Ordner verschieben …', ik: ikon('neuOrdner'), aktion: () => inNeuenOrdner(i, g) },
     g.some(e => !e.ordner) && { text: 'Nach Datum in Ordner ablegen …', ik: ikon('kalender'), aktion: () => datumAblegen(i, g) },
     g.filter(e => endung(e.name) === 'pdf').length >= 2 && { text: `${g.filter(e => endung(e.name) === 'pdf').length} PDFs zusammenfügen …`, ik: ikon('pdf'), aktion: () => pdfZusammen(i, g.filter(e => endung(e.name) === 'pdf')) },
+    g.some(e => istBild(e.name) && endung(e.name) !== 'svg') && { text: g.filter(e => !e.ordner && (endung(e.name) === 'pdf' || istBild(e.name))).length === 1 ? 'Als PDF speichern …' : `Bilder${g.some(e => endung(e.name) === 'pdf') ? ' und PDFs' : ''} zu einer PDF zusammenfassen …`, ik: ikon('pdf'), aktion: () => pdfZusammen(i, g.filter(e => !e.ordner && (endung(e.name) === 'pdf' || (istBild(e.name) && endung(e.name) !== 'svg')))) },
     eins && endung(eins.name) === 'pdf' && { text: 'PDF-Seiten drehen / entfernen …', ik: ikon('drehen'), aktion: () => pdfSeiten(i, eins) },
     { text: 'Eigenschaften und Ersteller …', ik: ikon('eig'), k: 'Alt+Enter', aktion: () => eigDialog(i, g) },
     { text: 'Zu ZIP packen …', ik: ikon('zip'), aktion: () => zipPacken(i, g) },
@@ -988,7 +1037,7 @@ async function zeigeVorschau() {
   const f = aktivesFenster(); const g = f ? gewaehlte(f) : []; const nr = ++vorschauNr;
   const inh = $('#vInhalt'), det = $('#vDetails'), kn = $('#vKnoepfe');
   if (!f) return;
-  const e = g.length === 1 ? g[0] : (f.fokus && f.auswahl.has(f.fokus) ? f.eintraege.find(x => x.pfad === f.fokus) : null);
+  const e = g.length === 1 ? g[0] : (f.fokus && f.auswahl.has(f.fokus) ? angezeigt(f).find(x => x.pfad === f.fokus) : null);
   if (!g.length || (!e && g.length > 1)) {
     $('#vTitel').textContent = g.length ? `${g.length} Elemente ausgewählt` : (basename(f.pfad) || f.pfad || 'Vorschau');
     const fo = f.eintraege.filter(x => x.ordner).length;
@@ -1487,20 +1536,42 @@ async function pdfZusammen(i, liste) {
   if (DEMO) return melde('PDF-Werkzeuge arbeiten mit echten Dateien – im installierten Programm verfügbar.');
   const f = S.fenster[i]; let l = liste.slice();
   const el = h(`<div><div class="feld"><label>Reihenfolge (mit ↑ ↓ ändern)</label><div class="reihenliste" id="zL"></div></div><div class="feld"><label>Name der neuen PDF</label><input type="text" id="zName"></div></div>`);
-  $('#zName', el).value = `${iso(Date.now())}_Zusammengefügt.pdf`;
+  $('#zName', el).value = l.length === 1 ? l[0].name.replace(/\.[^.]+$/, '') + '.pdf' : `${iso(Date.now())}_Zusammengefügt.pdf`;
   const zeichne = () => { $('#zL', el).innerHTML = l.map((e, k) => `<div>${dateiSvg(e.name, 18)}<span>${esc(e.name)}</span><button data-k="${k}" data-r="-1" ${k ? '' : 'disabled'}>↑</button><button data-k="${k}" data-r="1" ${k < l.length - 1 ? '' : 'disabled'}>↓</button></div>`).join(''); };
   $('#zL', el).onclick = ev => { const b = ev.target.closest('[data-k]'); if (!b) return; const k = +b.dataset.k, r = +b.dataset.r; [l[k], l[k + r]] = [l[k + r], l[k]]; zeichne(); };
   zeichne();
-  dialog(`${ikon('pdf')} ${l.length} PDFs zusammenfügen`, el, [{ text: 'Abbrechen' }, { text: 'Zusammenfügen', klasse: 'primaer', aktion: async (zu, b) => {
+  const nurPdf = l.every(e => endung(e.name) === 'pdf');
+  dialog(`${ikon('pdf')} ${nurPdf ? l.length + ' PDFs zusammenfügen' : l.length === 1 ? 'Bild als PDF speichern' : l.length + ' Dateien zu einer PDF zusammenfassen'}`, el, [{ text: 'Abbrechen' }, { text: 'Zusammenfügen', klasse: 'primaer', aktion: async (zu, b) => {
     b.disabled = true; b.textContent = 'Wird erstellt …';
     try {
       await pdfLibs(); const neu = await PDFLib.PDFDocument.create();
-      for (const e of l) { const d = await PDFLib.PDFDocument.load(await ladeBytes(e.pfad), { ignoreEncryption: true }); (await neu.copyPages(d, d.getPageIndices())).forEach(s => neu.addPage(s)); }
+      for (const e of l) {
+        if (endung(e.name) === 'pdf') { const d = await PDFLib.PDFDocument.load(await ladeBytes(e.pfad), { ignoreEncryption: true }); (await neu.copyPages(d, d.getPageIndices())).forEach(s => neu.addPage(s)); }
+        else await bildAlsSeite(neu, e);
+      }
       let name = $('#zName', el).value.trim() || 'Zusammengefügt.pdf'; if (!/\.pdf$/i.test(name)) name += '.pdf';
       const r = await speichereDatei(f.pfad, name, await neu.save());
       zu(); melde(`„${basename(r.pfad)}“ erstellt (${neu.getPageCount()} Seiten). Die Einzeldateien bleiben erhalten.`); await lade(i); f.auswahl = new Set([r.pfad]); f.fokus = r.pfad; aktualisiereAuswahl(i); zeigeVorschau();
     } catch (e) { melde(e.message, 'fehler'); b.disabled = false; b.textContent = 'Zusammenfügen'; }
   } }]);
+}
+// Bild (Scan, Foto) als eigene Seite: A4 hoch oder quer, Bild seitenfüllend mit Rand eingepasst
+async function bildAlsSeite(doc, e) {
+  const bytes = await ladeBytes(e.pfad), x = endung(e.name);
+  let bild;
+  if (/^jpe?g$/.test(x)) bild = await doc.embedJpg(bytes);
+  else if (x === 'png') bild = await doc.embedPng(bytes);
+  else {                                            // andere Formate über eine Leinwand nach JPEG
+    const url = URL.createObjectURL(new Blob([bytes])); const img = new Image(); img.src = url;
+    await img.decode().catch(() => { throw new Error('Bild nicht lesbar: ' + e.name); });
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0); URL.revokeObjectURL(url);
+    bild = await doc.embedJpg(await new Promise(ok => c.toBlob(b => b.arrayBuffer().then(ok), 'image/jpeg', 0.92)));
+  }
+  const quer = bild.width > bild.height, [bw, bh] = quer ? [841.89, 595.28] : [595.28, 841.89], rand = 18;
+  const m = Math.min((bw - 2 * rand) / bild.width, (bh - 2 * rand) / bild.height);
+  const w = bild.width * m, hh = bild.height * m;
+  doc.addPage([bw, bh]).drawImage(bild, { x: (bw - w) / 2, y: (bh - hh) / 2, width: w, height: hh });
 }
 async function pdfSeiten(i, e) {
   if (DEMO) return melde('PDF-Werkzeuge arbeiten mit echten Dateien – im installierten Programm verfügbar.');
@@ -1571,12 +1642,12 @@ function datumAblegen(i, liste) {
 function ueberDialog() {
   dialog('Über', `<div class="ueber"><img class="logo-bild" src="logo-ab.png" alt="Logo Andreas Beyer">
     <p style="font-size:18px;color:var(--text);font-weight:700;margin-bottom:2px">AB-Dateibrowser</p>
-    <p>Explorer für Dateien aller Art · Version ${esc(INFO.version || '0.5 (Entwurf)')}</p>
+    <p>Explorer für Dateien aller Art · Version ${esc(INFO.version || '0.6 (Entwurf)')}</p>
     <p style="margin-top:14px">Entwicklung und Konzept: <b>Andreas Beyer</b></p>
     <p style="font-size:12px;margin-top:14px">© ${new Date().getFullYear()} Andreas Beyer · Alle Rechte vorbehalten.<br>Läuft lokal auf diesem Rechner. Es werden keine Daten ins Internet übertragen.</p></div>`, [{ text: 'Schließen', klasse: 'primaer' }], 'klein');
 }
 function hilfeDialog() {
-  const k = [['Doppelklick / Enter', 'Ordner öffnen, Datei mit Standardprogramm öffnen'], ['F2', 'Umbenennen (bei mehreren: Serienumbenennung)'], ['Alt+Enter', 'Eigenschaften und Ersteller (Autor, Titel, EXIF, Datum, Attribute)'], ['Entf', 'In den Papierkorb'], ['Umsch+Entf', 'Endgültig löschen'], ['Strg+C / X / V', 'Kopieren / Ausschneiden / Einfügen'], ['Strg+A', 'Alles auswählen'], ['Strg / Umsch + Klick', 'Mehrere auswählen'], ['Ziehen', 'Verschieben (mit Strg: kopieren) – auch in andere Fenster, Ordner, Favoriten'], ['Leertaste', 'Großansicht, mit ← → durch die Dateien blättern'], ['Strg+Z', 'Rückgängig (Umbenennen, Verschieben, Löschen, Einfärben)'], ['Strg+T / Strg+W', 'Tab öffnen / schließen'], ['Strg+Tab', 'Nächster Tab'], ['Mittlere Maustaste auf Ordner', 'Ordner in neuem Tab öffnen'], ['Tab', 'Zum nächsten Fenster wechseln'], ['Pinnadel im Fenster', 'Fenster anheften: bleibt auf seinem Ordner, Unterordner öffnen sich im Nachbarfenster'], ['Alt+← / Alt+→ / Alt+↑', 'Zurück / Vor / Übergeordneter Ordner'], ['Rücktaste', 'Übergeordneter Ordner'], ['F5', 'Aktualisieren'], ['Strg+Umsch+N', 'Neuer Ordner'], ['Strg+P', 'Vorschau ein/aus'], ['Strg+F', 'Filter im aktiven Fenster']];
+  const k = [['Doppelklick / Enter', 'Ordner öffnen, Datei mit Standardprogramm öffnen'], ['F2', 'Umbenennen (bei mehreren: Serienumbenennung)'], ['Alt+Enter', 'Eigenschaften und Ersteller (Autor, Titel, EXIF, Datum, Attribute)'], ['Entf', 'In den Papierkorb'], ['Umsch+Entf', 'Endgültig löschen'], ['Strg+C / X / V', 'Kopieren / Ausschneiden / Einfügen'], ['Strg+A', 'Alles auswählen'], ['Strg / Umsch + Klick', 'Mehrere auswählen'], ['Ziehen', 'Verschieben (mit Strg: kopieren) – auch in andere Fenster, Ordner, Favoriten'], ['Leertaste', 'Großansicht, mit ← → durch die Dateien blättern'], ['Strg+Z', 'Rückgängig (Umbenennen, Verschieben, Löschen, Einfärben)'], ['Strg+T / Strg+W', 'Tab öffnen / schließen'], ['Strg+Tab', 'Nächster Tab'], ['Mittlere Maustaste auf Ordner', 'Ordner in neuem Tab öffnen'], ['Tab', 'Zum nächsten Fenster wechseln'], ['Pfeile unten im Fenster', 'Markierte Dateien per Klick in das Fenster verschieben, auf das der Pfeil zeigt (Strg+Klick: kopieren)'], ['F6 / Umsch+F6', 'Markierte in das nächste Fenster verschieben / kopieren'], ['Pinnadel im Fenster', 'Fenster anheften: bleibt auf seinem Ordner, Unterordner öffnen sich im Nachbarfenster'], ['Alt+← / Alt+→ / Alt+↑', 'Zurück / Vor / Übergeordneter Ordner'], ['Rücktaste', 'Übergeordneter Ordner'], ['F5', 'Aktualisieren'], ['Strg+Umsch+N', 'Neuer Ordner'], ['Strg+P', 'Vorschau ein/aus'], ['Strg+F', 'Filter im aktiven Fenster']];
   dialog(`${ikon('hilfe')} Bedienung`, `<table class="hilfe-tab">${k.map(([a, b]) => `<tr><td><kbd>${esc(a)}</kbd></td><td>${esc(b)}</td></tr>`).join('')}</table><p style="font-size:12px;color:var(--muted)">Rechtsklick auf Dateien, Ordner oder freie Fläche zeigt alle Funktionen.</p>`, [{ text: 'Schließen', klasse: 'primaer' }]);
 }
 
@@ -1599,6 +1670,7 @@ document.addEventListener('keydown', ev => {
   if (ev.altKey && ev.key === 'ArrowRight') { ev.preventDefault(); return $('[data-a=vor]', paneEl(i)).click(); }
   if ((ev.altKey && ev.key === 'ArrowUp') || ev.key === 'Backspace') { ev.preventDefault(); return $('[data-a=hoch]', paneEl(i)).click(); }
   if (ev.key === 'F2') { ev.preventDefault(); return umbenennenStart(i); }
+  if (ev.key === 'F6' && S.fenster.length > 1) { ev.preventDefault(); return schiebeNach(i, (i + 1) % S.fenster.length, ev.shiftKey); }
   if (ev.key === ' ') { ev.preventDefault(); return grossansicht(i); }
   if (strg && ev.key.toLowerCase() === 'z') { ev.preventDefault(); return rueckgaengig(); }
   if (ev.key === 'Delete') { ev.preventDefault(); return loeschen(i, ev.shiftKey); }
@@ -1735,7 +1807,7 @@ const Demo = (() => {
       await new Promise(r => setTimeout(r, 40));
       const [pfadteil, qs] = url.split('?'); const q = new URLSearchParams(qs || '');
       const r = m + ' ' + pfadteil;
-      if (r === 'GET api/ich') return { version: '0.5 (Entwurf) · Beispieldaten', windows: true, demo: true };
+      if (r === 'GET api/ich') return { version: '0.6 (Entwurf) · Beispieldaten', windows: true, demo: true };
       if (r === 'GET api/orte') return { schnell: [['Desktop', 'Desktop', 'desktop'], ['Downloads', 'Downloads', 'download'], ['Dokumente', 'Dokumente', 'doku'], ['Bilder', 'Bilder', 'bild'], ['Andreas', '', 'haus']].map(([n, p, i]) => ({ name: n, pfad: p ? U + '\\' + p : U, ikon: i })), laufwerke: [{ name: 'Laufwerk C:', pfad: 'C:\\' }, { name: 'Laufwerk D:', pfad: 'D:\\' }], favoriten: meta.favoriten.length ? meta.favoriten : (meta.favoriten = [{ name: 'Scan-Eingang', pfad: 'D:\\Scans\\Eingang', farbe: '#D81B60', symbol: '⭐' }, { name: 'Rechnungen', pfad: U + '\\Dokumente\\Rechnungen', farbe: '#43A047', symbol: '🧮' }]) };
       if (r === 'GET api/liste') { const p = finde(q.get('pfad')); if (!p || !fs.get(p).ordner) throw new Error('Ordner nicht gefunden: ' + q.get('pfad')); return { pfad: p, eintraege: kinder(p).map(eintrag) }; }
       if (r === 'GET api/info') { const l = unter(q.get('pfad')).filter(k => k !== q.get('pfad')); return { ordner: l.filter(k => fs.get(k).ordner).length, dateien: l.filter(k => !fs.get(k).ordner).length, groesse: l.reduce((s, k) => s + (fs.get(k).groesse || 0), 0) }; }

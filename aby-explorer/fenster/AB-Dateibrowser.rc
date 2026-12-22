@@ -1,0 +1,28 @@
+// Windows-Ressourcen: Symbol, Versionsangaben, Manifest (asInvoker). Bauen: llvm-rc oder rc.exe
+1 24 "AB-Dateibrowser.manifest"
+32512 ICON "../programm/ab-dateibrowser.ico"
+1 VERSIONINFO
+FILEVERSION 0,6,0,0
+PRODUCTVERSION 0,6,0,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040704B0"
+    BEGIN
+      VALUE "CompanyName", "Andreas Beyer"
+      VALUE "FileDescription", "AB-Dateibrowser"
+      VALUE "FileVersion", "0.6.0.0"
+      VALUE "InternalName", "AB-Dateibrowser"
+      VALUE "LegalCopyright", "Copyright (C) Andreas Beyer"
+      VALUE "OriginalFilename", "AB-Dateibrowser.exe"
+      VALUE "ProductName", "AB-Dateibrowser"
+      VALUE "ProductVersion", "0.6"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x407, 1200
+  END
+END

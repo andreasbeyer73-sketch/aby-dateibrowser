@@ -2,7 +2,10 @@
 // Nutzt die erprobte Zeichen- und desktop.ini-Logik aus OrdnerFarbe.cs.
 //   ab-helfer.exe farbe <#hex> <keins|glyph|emoji|text> <symbol-codes> <fett 0/1> <auto|weiss|dunkel|ton> <tooltip> -- <ordner> ...
 //   ab-helfer.exe zuruecksetzen <ordner> ...
-//   ab-helfer.exe papierkorb <pfad> ...
+//   ab-helfer.exe papierkorb <pfad> ...      (alle Pfade in EINEM regulären Windows-Löschvorgang)
+//   ab-helfer.exe erstellt <ISO-Datum> -- <pfad> ...
+//   ab-helfer.exe einfaerben <ordner> ...    (Fenster „Ordner einfärben“, für den Rechtsklick im Windows-Explorer)
+// Statt vieler Pfade auf der Kommandozeile geht auch --liste=<datei> (UTF-8, ein Pfad je Zeile).
 // Ausgabe je Pfad eine Zeile: OK<TAB>pfad  oder  FEHLER<TAB>pfad<TAB>meldung   (UTF-8)
 using System;
 using System.Collections.Generic;
@@ -34,12 +37,35 @@ namespace OrdnerFarbe
             return e.Message;
         }
 
+        static string[] ListenAufloesen(string[] args)
+        {
+            var l = new List<string>();
+            foreach (var a in args)
+            {
+                if (a.StartsWith("--liste=", StringComparison.Ordinal))
+                {
+                    foreach (var z in File.ReadAllLines(a.Substring(8), new UTF8Encoding(false)))
+                        if (z.Trim().Length > 0) l.Add(z.TrimEnd('\r'));
+                }
+                else l.Add(a);
+            }
+            return l.ToArray();
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
             try { Console.OutputEncoding = new UTF8Encoding(false); } catch { }
-            if (args.Length == 0) { Console.Error.WriteLine("Aufruf: farbe | zuruecksetzen | papierkorb | erstellt"); return 2; }
+            if (args.Length == 0) { Console.Error.WriteLine("Aufruf: farbe | zuruecksetzen | papierkorb | erstellt | einfaerben"); return 2; }
+            args = ListenAufloesen(args);
             string befehl = args[0].ToLowerInvariant();
+            if (befehl == "einfaerben")
+            {
+                // Das bewährte Fenster aus OrdnerFarbe.cs (Programm.Main) mit den Ordnern starten
+                var rest = new string[args.Length - 1]; Array.Copy(args, 1, rest, 0, rest.Length);
+                var m = typeof(Programm).GetMethod("Main", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                return (int)m.Invoke(null, new object[] { rest });
+            }
             int fehler = 0;
             if (befehl == "farbe")
             {
@@ -84,22 +110,35 @@ namespace OrdnerFarbe
             }
             else if (befehl == "papierkorb")
             {
+                // Ein einziger Aufruf von SHFileOperation für alle Pfade, so wie der Windows-Explorer selbst löscht.
+                // Windows zeigt dabei bei Bedarf seinen Fortschritt und warnt, wenn etwas zu groß für den Papierkorb ist.
+                var da = new List<string>();
                 for (int i = 1; i < args.Length; i++)
                 {
                     string p = args[i];
-                    try
+                    if (File.Exists(p) || Directory.Exists(p)) da.Add(Path.GetFullPath(p));
+                    else { fehler++; Zeile("FEHLER", p, "Nicht mehr vorhanden"); }
+                }
+                if (da.Count > 0)
+                {
+                    var op = new SHFILEOPSTRUCT();
+                    op.wFunc = 0x0003;                                    // FO_DELETE
+                    op.pFrom = string.Join("\0", da) + "\0\0";
+                    op.fFlags = 0x0040 | 0x0010 | 0x4000;                 // ALLOWUNDO | NOCONFIRMATION | WANTNUKEWARNING
+                    op.lpszProgressTitle = "AB-Dateibrowser: In den Papierkorb";
+                    int r = SHFileOperation(ref op);
+                    foreach (var p in da)
                     {
-                        if (!File.Exists(p) && !Directory.Exists(p)) throw new FileNotFoundException("Nicht mehr vorhanden");
-                        var op = new SHFILEOPSTRUCT();
-                        op.wFunc = 0x0003;                       // FO_DELETE
-                        op.pFrom = Path.GetFullPath(p) + "\0\0";
-                        op.fFlags = 0x0040 | 0x0010 | 0x0004 | 0x0400; // ALLOWUNDO | NOCONFIRMATION | SILENT | NOERRORUI
-                        int r = SHFileOperation(ref op);
-                        if (r != 0 || op.fAnyOperationsAborted) throw new IOException("Konnte nicht in den Papierkorb (Code " + r + "). Ist die Datei geöffnet?");
-                        if (File.Exists(p) || Directory.Exists(p)) throw new IOException("Konnte nicht in den Papierkorb (Laufwerk ohne Papierkorb?)");
-                        Zeile("OK", p, null);
+                        if (!File.Exists(p) && !Directory.Exists(p)) Zeile("OK", p, null);
+                        else
+                        {
+                            fehler++;
+                            Zeile("FEHLER", p, op.fAnyOperationsAborted ? "Abgebrochen" :
+                                r == 0x78 || r == 5 ? "Zugriff verweigert (Rechte oder Schutzsoftware)" :
+                                r == 0x20 ? "Wird gerade von einem anderen Programm benutzt" :
+                                "Konnte nicht in den Papierkorb (Code " + r + "). Ist die Datei geöffnet?");
+                        }
                     }
-                    catch (Exception e) { fehler++; Zeile("FEHLER", p, Meldung(e)); }
                 }
             }
             else if (befehl == "erstellt")

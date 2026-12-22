@@ -1,11 +1,12 @@
-﻿AB-Dateibrowser – Version 0.5 (Entwurf)
+﻿AB-Dateibrowser – Version 0.6 (Entwurf)
 Entwicklung: Andreas Beyer
 
 INSTALLIEREN (empfohlen)
-1. AB-Dateibrowser-Setup-0.5.exe starten (bei der Zip-Lieferung vorher entpacken).
+1. AB-Dateibrowser-Setup-0.6.exe starten (bei der Zip-Lieferung vorher entpacken).
    Falls Windows SmartScreen warnt: "Weitere Informationen" -> "Trotzdem ausführen".
    Das Setup ist nicht digital signiert, deshalb kommt diese Warnung.
-2. Auswahl: Desktop-Verknüpfung und Rechtsklick "Mit AB-Dateibrowser öffnen" (beides vorbelegt).
+2. Auswahl: Desktop-Verknüpfung, Rechtsklick "Mit AB-Dateibrowser öffnen" und Rechtsklick
+   "Einfärben ..." im Windows-Explorer (alles vorbelegt).
 3. Fertig. Das Programm steht im Startmenü und läuft in einem eigenen Fenster, ohne Browser.
    Windows 11 zeigt den Rechtsklick-Eintrag unter "Weitere Optionen anzeigen".
 
@@ -23,8 +24,22 @@ Daten aus der Version 0.3 (START.bat) übernehmen: daten\meta.json aus dem alten
 
 Das Programm ist nur auf diesem Rechner erreichbar und schickt keine Daten ins Internet.
 
+WARNUNG EINER SCHUTZSOFTWARE (Virenschutz, Defender, Firmen-Schutz)
+Der AB-Dateibrowser ist nicht digital signiert. Schutzprogramme kennen ihn deshalb nicht und
+reagieren manchmal, wenn ein unbekanntes Programm viele Dateien auf einmal löscht oder verschiebt.
+- Auf einem Firmenrechner: die IT bitten, den Ordner C:\Program Files\AB-Dateibrowser freizugeben
+  (betrifft node\node.exe, helfer\ab-helfer.exe und AB-Dateibrowser.exe).
+- Microsoft Defender "Überwachter Ordnerzugriff": Windows-Sicherheit -> Viren- & Bedrohungsschutz ->
+  Ransomware-Schutz -> "App durch überwachten Ordnerzugriff zulassen" -> die drei Programme oben.
+- Fehlalarm melden: https://www.microsoft.com/wdsi/filesubmission (für Defender).
+Was nicht gelöscht werden konnte, zeigt der AB-Dateibrowser in einer Liste an.
+
 WAS DER AB-DATEIBROWSER KANN
 - Bis zu 4 Fenster nebeneinander, jedes mit Tabs (Strg+T, Strg+W, Mittelklick auf Ordner)
+- Schiebe-Pfeile: Bei 2 bis 4 Fenstern zeigt jedes Fenster unten Pfeile zu den anderen Fenstern.
+  Dateien markieren, Pfeil anklicken: sie werden in das Fenster verschoben, auf das der Pfeil
+  zeigt. Strg+Klick auf den Pfeil kopiert. F6 = in das nächste Fenster verschieben,
+  Umschalt+F6 = kopieren. Strg+Z nimmt es zurück.
 - Pinnadel: Fenster anheften. Es bleibt auf seinem Ordner, Unterordner öffnen sich im Nachbarfenster.
 - Dateien per Ziehen verschieben (Strg = kopieren), auch auf Tabs, Ordner und Favoriten
 - ZIP: Rechtsklick -> "Zu ZIP packen", "Entpacken nach ...", "Hier entpacken", "Entpacken in Fenster".
@@ -47,9 +62,15 @@ WAS DER AB-DATEIBROWSER KANN
   Suchen/Ersetzen, Zeichen entfernen, neuer Endung
 - Ordner einfärben – auch im Windows-Explorer (desktop.ini, wie "Ordner einfärben");
   vorhandene Vorlagen aus "Ordner einfärben" werden beim ersten Start übernommen
-- Löschen in den Windows-Papierkorb (umstellbar unter Einstellungen)
+- Einfärben direkt im Windows-Explorer: Rechtsklick auf einen oder mehrere Ordner -> "Einfärben ..."
+  (Windows 11: unter "Weitere Optionen anzeigen"). Es öffnet das bekannte Fenster "Ordner einfärben".
+  Vorlagen aus dem AB-Dateibrowser stehen dort ebenfalls zur Auswahl.
+- Löschen in den Windows-Papierkorb (umstellbar unter Einstellungen). Viele Dateien oder ganze
+  Ordner werden in einem einzigen Windows-Löschvorgang verarbeitet, wie im Windows-Explorer.
 - Strg+Z: Rückgängig für Umbenennen, Verschieben, Einfärben, Packen, Entpacken, PDF-Bearbeitung
 - Doppelte Dateien finden, PDFs zusammenfügen, PDF-Seiten drehen/entfernen
+- Bilder und Scans (JPG, PNG u. a.) zu einer PDF zusammenfassen, auch gemischt mit PDFs:
+  markieren, Rechtsklick -> "... zu einer PDF zusammenfassen". Jedes Bild wird eine A4-Seite.
 - Dateien nach Datum in Jahres-/Monatsordner ablegen
 - Suche in Unterordnern, Filter nach Dateityp, Favoriten, Zuletzt geöffnet, Hell/Dunkel
 
@@ -62,10 +83,12 @@ START.bat startet den Dienst mit node.exe und öffnet die Oberfläche im Browser
 Die Daten liegen dann im Unterordner daten.
 
 TECHNIK
-- AB-Dateibrowser.exe: Programmfenster (Microsoft WebView2). Startet ab-node.exe server.js unsichtbar,
+- AB-Dateibrowser.exe: Programmfenster (Microsoft WebView2). Startet node\node.exe server.js unsichtbar,
   der Dienst beendet sich von selbst, wenn kein Fenster mehr offen ist.
   Quelltext: fenster\AbFenster.cs, neu bauen mit fenster\BAUEN.bat.
-- helfer\ab-helfer.exe übernimmt Ordnerfarben und Windows-Papierkorb (Logik aus OrdnerFarbe.cs).
+- node\node.exe ist das unveränderte Node.js 22 (signiert von der OpenJS Foundation, Lizenz: node\LICENSE).
+- helfer\ab-helfer.exe übernimmt Ordnerfarben, Windows-Papierkorb und das Fenster "Einfärben"
+  für den Explorer-Rechtsklick (Logik aus OrdnerFarbe.cs).
   Neu bauen: helfer\BAUEN.bat.
 - Keine weiteren Abhängigkeiten. Die Oberfläche ist eine Webseite (programm\index.html), damit der
   AB-Dateibrowser später auch auf einem Server oder in der Einsatzplanung laufen kann.

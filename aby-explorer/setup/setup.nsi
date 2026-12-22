@@ -3,7 +3,7 @@
 ;
 ; Bauen: makensis setup.nsi
 ; Erwartet im übergeordneten Ordner (aby-explorer\):
-;   ab-node.exe (= node.exe v22 win-x64, umbenannt), server.js, zip.js, eigenschaften.js, volltext.js, LIESMICH.txt, programm\, helfer\ab-helfer.exe,
+;   node\node.exe (= node.exe v22 win-x64, unverändert und von der OpenJS Foundation signiert), server.js, zip.js, eigenschaften.js, volltext.js, LIESMICH.txt, programm\, helfer\ab-helfer.exe,
 ;   fenster\AB-Dateibrowser.exe, fenster\Microsoft.Web.WebView2.Core.dll, fenster\Microsoft.Web.WebView2.WinForms.dll,
 ;   fenster\WebView2Loader.dll (x64)
 Unicode true
@@ -15,7 +15,7 @@ ManifestDPIAware true
 
 !define NAME "AB-Dateibrowser"
 !ifndef VERSION
-  !define VERSION "0.5"
+  !define VERSION "0.6"
 !endif
 !define FIRMA "Andreas Beyer"
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAME}"
@@ -46,7 +46,7 @@ VIAddVersionKey /LANG=1031 "ProductVersion" "${VERSION}"
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_TEXT "Der ${NAME} ist installiert.$\r$\n$\r$\nStarten über das Startmenü, die Desktop-Verknüpfung oder per Rechtsklick auf einen Ordner: „Mit AB-Dateibrowser öffnen“ (Windows 11: unter „Weitere Optionen anzeigen“)."
+!define MUI_FINISHPAGE_TEXT "Der ${NAME} ist installiert.$\r$\n$\r$\nStarten über das Startmenü, die Desktop-Verknüpfung oder per Rechtsklick auf einen Ordner: „Mit AB-Dateibrowser öffnen“ oder „Einfärben …“ (Windows 11: unter „Weitere Optionen anzeigen“)."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "${NAME} jetzt starten"
 !define MUI_FINISHPAGE_RUN_FUNCTION Starten
@@ -74,6 +74,13 @@ FunctionEnd
 
 !macro Beenden
   DetailPrint "Laufenden ${NAME} beenden …"
+  ; ab 0.6: das Programm beendet nur seine eigenen Prozesse aus diesem Ordner (andere node.exe bleiben unberührt)
+  ${If} ${FileExists} "$INSTDIR\node\node.exe"
+  ${AndIf} ${FileExists} "$INSTDIR\AB-Dateibrowser.exe"
+    nsExec::ExecToLog '"$INSTDIR\AB-Dateibrowser.exe" --beenden'
+    Pop $0
+  ${EndIf}
+  ; ältere Versionen (bis 0.5) mit eindeutigen Prozessnamen
   nsExec::ExecToLog 'taskkill /F /IM AB-Dateibrowser.exe'
   Pop $0
   nsExec::ExecToLog 'taskkill /F /IM ab-node.exe'
@@ -91,7 +98,11 @@ Section "Programm (erforderlich)" SecProgramm
   File "..\fenster\Microsoft.Web.WebView2.Core.dll"
   File "..\fenster\Microsoft.Web.WebView2.WinForms.dll"
   File "..\fenster\WebView2Loader.dll"
-  File "..\ab-node.exe"
+  Delete "$INSTDIR\ab-node.exe"
+  SetOutPath "$INSTDIR\node"
+  File "..\node\node.exe"
+  File "..\node\LICENSE"
+  SetOutPath "$INSTDIR"
   File "..\server.js"
   File "..\zip.js"
   File "..\eigenschaften.js"
@@ -159,6 +170,14 @@ Section "Rechtsklick „Mit AB-Dateibrowser öffnen“" SecKontext
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 SectionEnd
 
+Section "Rechtsklick „Einfärben …“ im Windows-Explorer" SecEinfaerben
+  ; Öffnet das Fenster „Ordner einfärben“ mit den markierten Ordnern (mehrere werden gesammelt)
+  WriteRegStr HKLM "Software\Classes\Directory\shell\AB-Einfaerben" "" "Einfärben …"
+  WriteRegStr HKLM "Software\Classes\Directory\shell\AB-Einfaerben" "Icon" '"$INSTDIR\AB-Dateibrowser.exe",0'
+  WriteRegStr HKLM "Software\Classes\Directory\shell\AB-Einfaerben\command" "" '"$INSTDIR\helfer\ab-helfer.exe" einfaerben "%1"'
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+SectionEnd
+
 Section "Uninstall"
   SetShellVarContext all
   SetRegView 64
@@ -168,9 +187,11 @@ Section "Uninstall"
   DeleteRegKey HKLM "Software\Classes\Directory\shell\AB-Dateibrowser"
   DeleteRegKey HKLM "Software\Classes\Directory\Background\shell\AB-Dateibrowser"
   DeleteRegKey HKLM "Software\Classes\Drive\shell\AB-Dateibrowser"
+  DeleteRegKey HKLM "Software\Classes\Directory\shell\AB-Einfaerben"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
   RMDir /r "$INSTDIR\programm"
   RMDir /r "$INSTDIR\helfer"
+  RMDir /r "$INSTDIR\node"
   Delete "$INSTDIR\AB-Dateibrowser.exe"
   Delete "$INSTDIR\Microsoft.Web.WebView2.Core.dll"
   Delete "$INSTDIR\Microsoft.Web.WebView2.WinForms.dll"

@@ -25,8 +25,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: System.Reflection.AssemblyCompany("Andreas Beyer")]
 [assembly: System.Reflection.AssemblyCopyright("© Andreas Beyer")]
 [assembly: System.Reflection.AssemblyDescription("Dateien ansehen, umbenennen, einfärben und ordnen")]
-[assembly: System.Reflection.AssemblyVersion("0.5.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.5.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.6.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.6.0.0")]
 
 namespace AbDateibrowser
 {
@@ -40,6 +40,7 @@ namespace AbDateibrowser
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--beenden") { Beenden(); return; }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Directory.CreateDirectory(DatenOrdner);
@@ -69,11 +70,11 @@ namespace AbDateibrowser
             int p = LesePort(portDatei);
             if (p > 0 && Antwortet(p)) return p;
 
-            string node = Path.Combine(AppOrdner, "ab-node.exe");
+            string node = NodePfad();
             string server = Path.Combine(AppOrdner, "server.js");
             if (!File.Exists(node) || !File.Exists(server))
             {
-                MessageBox.Show("Programmdateien fehlen (ab-node.exe oder server.js).\nBitte den AB-Dateibrowser neu installieren.", Titel, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Programmdateien fehlen (node\\node.exe oder server.js).\nBitte den AB-Dateibrowser neu installieren.", Titel, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return -1;
             }
             try { File.Delete(portDatei); } catch { }
@@ -104,6 +105,34 @@ namespace AbDateibrowser
             }
             MessageBox.Show("Der Hintergrunddienst antwortet nicht.\nDetails stehen in:\n" + Path.Combine(DatenOrdner, "dienst.log"), Titel, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return -1;
+        }
+
+        // Node.js liegt unverändert (mit der Signatur der OpenJS Foundation) in node\node.exe
+        static string NodePfad()
+        {
+            string neu = Path.Combine(AppOrdner, "node", "node.exe");
+            return File.Exists(neu) ? neu : Path.Combine(AppOrdner, "ab-node.exe");
+        }
+
+        // Für Setup und Deinstallation: nur die eigenen Prozesse dieses Installationsordners beenden
+        static void Beenden()
+        {
+            string ordner = Path.GetFullPath(AppOrdner).TrimEnd('\\') + "\\";
+            int ich = Process.GetCurrentProcess().Id;
+            foreach (string name in new[] { "AB-Dateibrowser", "node", "ab-node" })
+            {
+                foreach (var pr in Process.GetProcessesByName(name))
+                {
+                    try
+                    {
+                        if (pr.Id == ich) continue;
+                        string datei = pr.MainModule.FileName;
+                        if (datei.StartsWith(ordner, StringComparison.OrdinalIgnoreCase)) { pr.Kill(); pr.WaitForExit(3000); }
+                    }
+                    catch { }
+                    finally { pr.Dispose(); }
+                }
+            }
         }
 
         static int LesePort(string datei)
